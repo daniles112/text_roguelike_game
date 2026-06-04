@@ -1,7 +1,7 @@
 from items import ITEMS
 from random import choices
 from dataclasses import dataclass
-from typing import List, Tuple, Callable, Any, Dict
+from typing import List
 from random import randint
 
 
@@ -43,9 +43,9 @@ def get_loot(loot_table: LootTable, receiver):
     items = loot_table.loot
     weights = [loot.weight for loot in items]
 
-    chosen_loot = []
+    chosen_loot = {}
 
-    for roll in range(loot_table.rolls):
+    for _ in range(loot_table.rolls): # for roll in rolls
         chosen_item = choices(items, weights)[0]
 
         if chosen_item.min_quantity < chosen_item.quantity:
@@ -54,16 +54,18 @@ def get_loot(loot_table: LootTable, receiver):
                 chosen_item.quantity)
         else:
             quantity = chosen_item.quantity
+
+        item_key = chosen_item.item_key
         
-        chosen_loot.append((chosen_item, quantity))
+        chosen_loot[item_key] = chosen_loot.get(item_key, 0) + quantity
 
     result = []
 
-    for loot, quantity in chosen_loot:
-        item_obj = ITEMS.get(loot.item_key)
+    for item_key, quantity in chosen_loot.items():
+        item_obj = ITEMS.get(item_key)
 
         if item_obj is None:
-            result.append(f"ОШИБКА: предмет {loot.item_key} не найден.")
+            result.append(f"ОШИБКА: предмет {item_key} не найден.")
 
         result.append(receiver.inventory.add_item(item_obj, quantity))
 

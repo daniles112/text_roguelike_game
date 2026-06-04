@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
-from UI import GameMessage, TextPart, RichText, simple_wrap_in_gamemessage
+from gamemessage import GameMessage, RichText
 from random import randint
-
+from colors import *
 
 
 class Modifier:
@@ -64,7 +64,7 @@ class StatusEffect(Effect):
 
 
 class PoisonEffect(StatusEffect):
-    def __init__(self, duration, name="Яд"):
+    def __init__(self, duration, name="Отравление"):
         super().__init__(name, duration)
         self.name = name
         self.duration = duration
@@ -73,9 +73,9 @@ class PoisonEffect(StatusEffect):
     def on_apply(self, actor, target):
         text = GameMessage(
             (RichText()
-             .add(target.name)
-             .add("отравлен.")
-             )
+             .add(target.name, color=POISON)
+             .add("отравлен.", color=POISON)
+             ), delay=100
         )
 
         return text
@@ -92,9 +92,9 @@ class PoisonEffect(StatusEffect):
             (RichText()
             .add(target.name)
             .add("теряет")
-            .add(damage, color="red")
-            .add("здоровья из-за отравления.")
-            )
+            .add(f"{damage} ОЗ", color="red")
+            .add("из-за отравления.")
+            ), delay=100
         ))
 
         return result
@@ -115,9 +115,9 @@ class BleedEffect(StatusEffect):
 
         text = GameMessage(
             (RichText()
-             .add(target.name)
-             .add("истекает кровью.")
-             )
+             .add(target.name, color=BLEED)
+             .add("истекает кровью.", color=BLEED)
+             ), delay=100
         )
 
         return text
@@ -133,9 +133,9 @@ class BleedEffect(StatusEffect):
             (RichText()
             .add(target.name)
             .add("теряет")
-            .add(damage, color="red")
-            .add("здоровья из-за кровотечения.")
-            )
+            .add(f"{damage} ОЗ", color="red")
+            .add("из-за кровотечения.")
+            ), delay=100
         ))
 
         self.duration -= 1  
@@ -168,9 +168,9 @@ class CorrosionEffect(StatusEffect):
 
         text = GameMessage(
             (RichText()
-             .add(target.name)
-             .add("подвергся коррозии.")
-             )
+             .add(target.name, color=CORROSION)
+             .add("подвергся коррозии.", color=CORROSION)
+             ), delay=100
         )
 
         return text
@@ -181,18 +181,18 @@ class CorrosionEffect(StatusEffect):
         if target.armor < 0:
             text = GameMessage(
             (RichText()
-             .add("Кожа")
-             .add(target.name)
-             .add("разъедается.")
-             )
+             .add("Кожа", color=CORROSION)
+             .add(target.name, color=CORROSION)
+             .add("разъедается.", color=CORROSION)
+             ), delay=100
         )
 
         else:
             text = GameMessage(
             (RichText()
-             .add(target.name)
-             .add("под действием коррозии.")
-             )
+             .add(target.name, color=CORROSION)
+             .add("под действием коррозии.", color=CORROSION)
+             ), delay=100
         )
 
         return text
@@ -233,9 +233,9 @@ class BlindEffect(StatusEffect):
 
             text = GameMessage(
             (RichText()
-             .add(target.name)
-             .add("ослеп.")
-             )
+             .add(target.name, color=BLIND)
+             .add("ослеп.", color=BLIND)
+             ), delay=100
         )
 
         return text
@@ -244,9 +244,9 @@ class BlindEffect(StatusEffect):
     def on_turn_start(self, target):
         text = GameMessage(
             (RichText()
-             .add(target.name)
-             .add("все еще ослеплен.")
-             ) 
+             .add(target.name, color=BLIND)
+             .add("все еще ослеплен.", color=BLIND)
+             ), delay=100
         )
  
         return text
@@ -271,10 +271,10 @@ class RegenEffect(StatusEffect):
     def on_apply(self, actor, target):
         text = GameMessage(
             (RichText()
-             .add("Раны")
-             .add(target.name)
-             .add("начинают затягиваться.")
-             )
+             .add("Раны", color=REGEN)
+             .add(target.name, color=REGEN)
+             .add("начинают затягиваться.", color=REGEN)
+             ), delay=100
         )
 
         return text
@@ -287,9 +287,8 @@ class RegenEffect(StatusEffect):
             (RichText()
              .add(target.name)
              .add("регенерирует")
-             .add(self.power, color="green")
-             .add("ед. здоровья.")
-             )
+             .add(f"{self.power} ОЗ", color=REGEN)
+             ), delay=100
         )
 
         self.duration -= 1

@@ -1,6 +1,7 @@
 from actions import SkipAction, CombatAction
 from actions import CombatAction
-from UI import simple_wrap_in_gamemessage
+from gamemessage import *
+from colors import *
 
 
 
@@ -36,9 +37,9 @@ class CombatManager:
 
     def start(self):
         text = []
-        text.append(simple_wrap_in_gamemessage(self.enemy.desk))
-        text.append(simple_wrap_in_gamemessage("Начался бой!"))
-        text.append(self.player.get_available_actions())
+        text.append(simple_wrap_in_gamemessage(self.enemy.desk, char_delay=FAST_TEXT, delay=200))
+        text.append(simple_wrap_in_gamemessage("Начался бой!", color=RED))
+
         return text
 
 
@@ -73,6 +74,15 @@ class CombatManager:
                 result.extend(effects_text)
             else:
                 result.append(effects_text)
+
+        # ПРОВЕРКА НА СМЕРТЬ ОДНОЙ ИЗ СТОРОН
+        combat_result = self.check_combat_end()
+
+        if combat_result:
+            result.extend(combat_result if isinstance(combat_result, list)
+                          else [combat_result])
+            
+            return result
 
         # ПОЛУЧАЕМ НАМЕРЕНИЕ ВРАГА
         enemy_intent = self.get_enemy_intent(context)
@@ -121,7 +131,6 @@ class CombatManager:
             return result
         
         result.append(simple_wrap_in_gamemessage("Ваш ход."))
-        result.append(self.player.get_available_actions())
 
         self.turn += 1
 
@@ -234,10 +243,11 @@ class CombatManager:
     
 
     def check_combat_end(self):
-        if not self.player.is_alive:
-            self.game.state = self.game.state.__class__.GAME_OVER
 
-            return simple_wrap_in_gamemessage("\nВы погибли.")
+        if not self.player.is_alive:
+            self.game.change_state("game_over")
+
+            return simple_wrap_in_gamemessage("Вы погибли.", color=RED)
         
         if not self.enemy.is_alive:
 
@@ -245,11 +255,11 @@ class CombatManager:
 
             loot = self.enemy.on_dying(self.player)
 
-            self.game.state = self.game.state.__class__.EXPLORE
+            self.game.change_state("explore")
 
             self.player.in_fight = False
             self.game.current_enemy = None
-            result.append(simple_wrap_in_gamemessage(f"Вы одолели противника {self.enemy.name}!"))
+            result.append(simple_wrap_in_gamemessage(f"Вы одолели противника {self.enemy.name}!", color=SYSTEM))
             self.game.combat = None
             self.enemy = None
 
@@ -260,7 +270,6 @@ class CombatManager:
                     result.append(loot)
 
             result.append(simple_wrap_in_gamemessage("Бой окончен."))    
-            result.append(self.game.get_available_actions())
 
             return result
         

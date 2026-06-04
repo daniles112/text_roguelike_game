@@ -2,10 +2,11 @@
 from actions import Move, OpenInventory, UseItem, Run
 from combat import CombatManager
 from data import WorldGenerator, WorldState, LOCATION_TEMPLATES
-from items import EquipItem, Weapon
-from random import choice, choices
+from random import choices
 from enum import Enum
-from UI import Colors, color_text, print_colored, simple_wrap_in_gamemessage
+from states_handler import CombatState, PreCombatState, InventoryState, EquipmentState, ExploreState, EventState
+from gamemessage import *
+from colors import *
 
 
 
@@ -17,7 +18,6 @@ class GameState(Enum):
     EVENT = "event"
     INVENTORY = "inventory"
     EQUIPMENT = "equipment"
-    ITEM_VIEW = "item_view"
     GAME_OVER = "game_over"
 
 
@@ -26,6 +26,15 @@ class Game:
     def __init__(self, player):
         self.player = player
         self.state = GameState.EXPLORE 
+        self.states = {
+            "explore": ExploreState(self),
+            "inventory": InventoryState(self),
+            "equipment": EquipmentState(self),
+            "precombat": PreCombatState(self),
+            "combat": CombatState(self),
+            "event": EventState(self)
+        }
+        self.current_state = self.states["explore"]
         self.prevstate = None
         self.selected_item = None
         self.current_enemy = None
@@ -34,6 +43,10 @@ class Game:
         self.visited_locations = set() 
         self.generator = WorldGenerator(LOCATION_TEMPLATES)
         self.world = WorldState()
+        self.log = []
+        self.typewriter = None
+        self.scroll_offset = 0
+        self.running = False
 
 
     def start(self):
@@ -41,7 +54,6 @@ class Game:
 
         location = self.player.location
         result.append(simple_wrap_in_gamemessage(location.enter_message, bold=True))
-        result.append(self.get_available_actions())
 
         return result
     
@@ -60,8 +72,6 @@ class Game:
             return self.handle_event(text)
         elif self.state == GameState.INVENTORY:
             return self.handle_inventory(text)
-        elif self.state == GameState.ITEM_VIEW:
-            return self.handle_item_view(text)
         elif self.state == GameState.EQUIPMENT:
             return self.handle_equipment(text)
         elif self.state == GameState.GAME_OVER:
@@ -75,6 +85,17 @@ class Game:
             "enemy": self.current_enemy,
             "game": self
         }
+    
+
+    def change_state(self, state_name):
+
+        #self.current_state.on_exit()
+
+        self.current_state = self.states[state_name]
+
+        self.state = GameState(state_name)
+
+        self.current_state.on_enter()
     
 
     def pick_event(self, event_factories):
@@ -94,7 +115,7 @@ class Game:
         result = []
 
         if not self.current_event:
-            self.state = GameState.EXPLORE
+            self.change_state("explore")
             return "Ошибка события."
         
         context = self.build_context()
@@ -122,21 +143,21 @@ class Game:
                 next_state = event_data.get("next_state")
 
                 if next_state:
-                    self.state = GameState(next_state)
+                    self.change_state(next_state)
                     return result
 
                 event_handle_text = self.current_event.handle(text, context)
                 append_event_output(event_handle_text)
                 self.current_event = None
-                self.state = GameState.EXPLORE
-                result.append(self.get_available_actions())
+                self.change_state("explore")
+
                 return result
 
             else:
                 event_text = str(event_data)
                 result.append(simple_wrap_in_gamemessage(event_text, bold=True))
-                self.state = GameState.EXPLORE
-                result.append(self.get_available_actions())
+                self.change_state("explore")
+
                 return result
 
         event_handle_text = self.current_event.handle(text, context)
@@ -156,9 +177,7 @@ class Game:
             result.append(simple_wrap_in_gamemessage(str(followup)))
 
         self.current_event = None
-        self.state = GameState.EXPLORE
-
-        result.append(self.get_available_actions())
+        self.change_state("explore")
 
         return result
   
@@ -189,19 +208,17 @@ class Game:
         
         elif text == "экипировка":
             self.prevstate = self.state
-            self.state = GameState.EQUIPMENT
-            result.append(self.player.equipment.display(self.player))
-            result.append(simple_wrap_in_gamemessage("""Введите "назад" или название слота."""))
+            self.change_state("equipment")
             return result
         
         elif ((text == "обыскать") 
             and ("обыскать" in location.actions) 
             and (not location.search_data["searched"])):
             result.append(location.actions["обыскать"].execute(self.player, None, self.build_context()))
-            result.append(self.get_available_actions())
+
             return result
         
-        return "Неизвестное действие"
+        return result
     
     
     def enter_location(self, location):
@@ -217,24 +234,41 @@ class Game:
        
         event = self.pick_event(location.events_pool)
         self.current_event = event
-        self.state = GameState.EVENT
+        self.change_state("explore")
 
-        result.append(simple_wrap_in_gamemessage(location.enter_message, bold=True))
+        result.append(simple_wrap_in_gamemessage(location.enter_message, bold=True, char_delay=FAST_TEXT))
         result.extend(self.handle_event(None))
 
         return result
     
 
     def move(self, direction):
+
+        result = []
+
         loc = self.player.location
 
-        self.state = GameState.EXPLORE
+        self.change_state("explore")
         
         next_loc = loc.resolve_exit(direction, self.generator)
 
         self.player.location = next_loc
 
-        return self.enter_location(next_loc)
+        effects_start_text = self.player.process_effect_start()
+
+        cleanup_text = self.player.cleanup_effects()
+
+        result.append(self.enter_location(next_loc))
+
+        if effects_start_text:
+            result.append(effects_start_text)
+
+        if cleanup_text:
+            result.append(cleanup_text)
+
+        # ДОБАВИТЬ ПРОВЕРКУ НА СМЕРТЬ ПОСЛЕ ПРОКА ЭФФЕКТОВ
+
+        return result
     
 
 
@@ -257,156 +291,92 @@ class Game:
         result = []
 
         if text == "назад":
-            self.state = self.prevstate
+            self.change_state(self.prevstate.value)
             self.prevstate = None
-            result.append(simple_wrap_in_gamemessage("Вы закрыли инвентарь."))
+            result.append(simple_wrap_in_gamemessage("Вы закрыли инвентарь.", color=SYSTEM))
 
-            if self.state == GameState.EXPLORE:
-                available_actions = self.get_available_actions()
-            elif self.state == GameState.COMBAT:
-                available_actions = self.player.get_available_actions()
-            else:
-                available_actions = self.get_available_actions()
-            
-            result.append(available_actions)
             return result
         
-        item = self.player.inventory.get_item_by_name(text)
 
-        if not item:
-            return "Неизвестный предмет"
+    def open_inventory(self):
+        self.prevstate = self.state
+        self.change_state("inventory")
+
+        return [simple_wrap_in_gamemessage("Вы открыли инвентарь.", color=SYSTEM)]
+
+
         
-        
-        self.selected_item = item
-        self.state = GameState.ITEM_VIEW
 
-        return self.show_item(self.selected_item)
-
-
-    def handle_item_view(self, text):
+    def use_item(self, item=None):
         result = []
 
-        if self.prevstate == GameState.EQUIPMENT:
-            equipment = self.player.equipment
-            if text == "назад":
-                self.state = self.prevstate
-                self.selected_item = None
-                result.append(equipment.display(self.player))
-                result.append(simple_wrap_in_gamemessage("""Введите "назад" или название слота."""))
-                return result
+        if item is None:
+            item = self.selected_item
 
-            elif text == "снять":
-                if not self.selected_item:
-                    return "Ошибка: предмет не выбран."
-                
-                slot = equipment.get_slot_by_item(self.selected_item)
+        use_item_message = UseItem().execute(self.player, item, self.build_context())
 
-                if not slot:
-                    return "Этот предмет не надет или произошла ошибка."
-                
-                result.extend(equipment.unequip(slot, self.player))
-                self.state = GameState.EQUIPMENT
-                self.selected_item = None
-                result.append(equipment.display(self.player))
-                result.append(simple_wrap_in_gamemessage("""Введите "назад" или название слота."""))
+        result.append(use_item_message)
 
-                return result
-            
-            else:
-                return "Неизвестное действие"
+        self.selected_item = None
 
-        else:
-            if text == "назад":
-                self.state = GameState.INVENTORY
-                self.selected_item = None
-                return self.show_inventory()
-        
-            elif text in ["использовать", "надеть", "взять"]:
-                use_item_message = UseItem().execute(self.player, self.selected_item, self.build_context())
-                result.append(use_item_message)
-                self.selected_item = None
+        if self.prevstate == GameState.COMBAT:
+            result.extend(self.handle_combat("__skip__"))
 
-                self.state = self.prevstate
+            if self.current_enemy:
+                self.change_state(self.prevstate.value)
                 self.prevstate = None
 
-                if self.state == GameState.COMBAT:
-                    result.extend(self.handle_combat("__skip__"))
-                    return result
-                else:
-                    available_actions = self.get_available_actions()
-                    result.append(available_actions)
-                    return result 
+        else:
+            self.change_state(self.prevstate.value)
+            self.prevstate = None
 
-
-            elif text == "выбросить":
-                remove_item_text = self.player.inventory.remove_item(self.selected_item.name, all=True)
-                result.append(remove_item_text)
-                self.state = GameState.INVENTORY
-                self.selected_item = None
-                result.extend(self.show_inventory())
-                return result
-
-            else:
-                return "Неизвестное действие"
+        return result
     
 
-    def show_item(self, item):
+    
+    def remove_item(self, item):
         result = []
-        item_text = ""
 
-        if self.prevstate == GameState.EQUIPMENT:
-            item_text = "\nДействия:\nСнять\nНазад"
-        elif isinstance(item, Weapon):
-            item_text = "\nДействия:\nВзять\nНазад\nВыбросить"
-        elif isinstance(item, EquipItem):
-            item_text = "\nДействия:\nНадеть\nНазад\nВыбросить"
-        elif item:
-            item_text = "\nДействия:\nИспользовать\nНазад\nВыбросить"
+        if item is None:
+            item = self.selected_item
+
+        remove_item_message = self.player.inventory.remove_item(item.name, all=True)
+
+        result.append(remove_item_message)
+
+        self.selected_item = None
+
+        self.change_state(self.prevstate.value)
+        self.prevstate = None
+
+        return result
+
+
+
+
+    def unequip_current_item(self, selected_index):
+
+        equipment_keys = {0: "helmet", 1: "body", 2: "weapon"}
+        result = self.player.equipment.unequip(equipment_keys[selected_index], self.player)
+
+        self.change_state("explore")
         
-        if item_text:
-            result.append(item.show_item())
-            result.append(simple_wrap_in_gamemessage(item_text))
+        return result
 
-            return result
-        
-        return "Пусто."
 
- 
-    
 
     def handle_equipment(self, text):
         result = []
 
         if text == "назад":
-            self.state = GameState.EXPLORE
+            self.change_state("explore")
             self.prevstate = None
             result.append(simple_wrap_in_gamemessage("Вы перестали себя осматривать."))
-            result.append(self.get_available_actions())
-
+            
             return result
         
-        slot = text.lower()
-
-        correct_slots = {"голова": "helmet", "одежда": "body", "оружие": "weapon"}
-
-        if slot not in correct_slots.keys():
-            return "Ошибка ввода."
         
-        
-        self.selected_item = self.player.equipment.slots[correct_slots[slot]]
-        self.prevstate = self.state
-        self.state = GameState.ITEM_VIEW
-
-        if self.selected_item:
-            result = self.show_item(self.selected_item)
-        else:
-            result = "Пусто."
-            self.state = self.prevstate
-
-        return result
-
-        
-
+    """
     def get_available_actions(self):
         location = self.player.location
         actions = []
@@ -423,15 +393,14 @@ class Game:
             actions.append(f"перейти: {moves}")
 
         return simple_wrap_in_gamemessage("Доступные действия:\n" + "\n".join(actions))
-    
+    """
     
     def describe_location(self):
         result = []
 
         location = self.player.location
 
-        result.append(simple_wrap_in_gamemessage(location.desk, bold=True))
-        result.append(self.get_available_actions())
+        result.append(simple_wrap_in_gamemessage(location.desk, bold=True, char_delay=FAST_TEXT))
 
         return result
     
@@ -442,7 +411,7 @@ class Game:
 
         self.current_enemy = enemy
 
-        self.state = GameState.COMBAT
+        self.change_state("combat")
 
         self.player.in_fight = True
 
@@ -454,15 +423,3 @@ class Game:
 
         return self.combat.start()
     
-
-    def show_inventory(self):
-        result = []
-
-        if self.state != GameState.INVENTORY:
-            self.prevstate = self.state 
-            self.state = GameState.INVENTORY      
-
-        result.extend(self.player.inventory.display(self.player))
-        result.append(simple_wrap_in_gamemessage("Введите название предмета или 'Назад'"))
-
-        return result

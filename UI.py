@@ -1,7 +1,9 @@
-from dataclasses import dataclass
-import re
-#интерфейс
 
+#import re
+
+
+# ИСПОЛЬЗУЕТСЯ В КОНСОЛЬНОЙ ВЕРСИИ
+"""
 class Colors:
 
     RESET = "\033[0m"
@@ -47,44 +49,11 @@ COLORS = {
     "cyan": Colors.CYAN,
     "magenta": Colors.BRIGHT_MAGENTA
 }
-
-
-@dataclass
-class GameMessage:
-    parts: RichText
-    sound: str | None = None
-    delay: float = 0.3
+"""
 
 
 
-@dataclass
-class TextPart:
-    text: str
-    color: str | None = None
-    bold: bool = False
-
-
-
-class RichText:
-
-    def __init__(self):
-        self.parts = []
-
-    
-    def add(self, text, color=None, bold=False):
-        self.parts.append(TextPart(text, color, bold))
-        return self
-
-
-
-def simple_wrap_in_gamemessage(text, bold=False):
-    return GameMessage(
-        RichText().add(text=text, bold=bold)
-    )
-
-
-
-
+"""
 def color_text(text: str, color: str) -> str:
     return f"{color}{text}{Colors.RESET}"
 
@@ -116,16 +85,16 @@ def print_colored(text: str, color: str = "", bold: bool = False):
 
 
 def strip_ansi(text: str) -> str:
-    """Удаляет ANSI escape-коды (цвета) из строки"""
+    "Удаляет ANSI escape-коды (цвета) из строки"
     ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
     return ansi_escape.sub('', text)
 
 
 
 def visible_length(text: str) -> int:
-    """Возвращает видимую длину строки (без кодов цвета)"""
+    "Возвращает видимую длину строки (без кодов цвета)"
     return len(strip_ansi(text))
-
+"""
 
 def wrap_text(text: str, width: int = 52) -> list:
     """

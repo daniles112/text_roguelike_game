@@ -1,6 +1,6 @@
 from random import randint
-from UI import color_text, COLORS, Colors, TextPart, RichText, GameMessage
-
+from gamemessage import *
+from colors import *
 
 
 def take_damage_to_player(amount, context):
@@ -14,15 +14,23 @@ def take_damage_to_player(amount, context):
         RichText()
     .add(player.name)
     .add("получил")
-    .add(damage, color="red", bold=True)
-    .add("урона!")
+    .add(damage, color=RED)
+    .add("урона!", color=RED)
     )
 
-    return GameMessage(text)
+    return GameMessage(text, char_delay=SLOW_TEXT)
 
 
 
+def start_combat_with_enemy(enemy_template, context):
+    game = context["game"]
 
+    game.enter_combat(enemy_template.create())
+
+
+
+# ИСПОЛЬЗУЕТСЯ В КОНСОЛЬКОЙ ВЕРСИИ
+"""
 def wrap_text_in_frame(text: str,
                       left_upper="╔",
                       side_hor="═",
@@ -44,10 +52,5 @@ def wrap_text_in_frame(text: str,
               return color_text(result, color=COLORS.get(color, color))
 
         return result
+"""
 
-
-
-def start_combat_with_enemy(enemy_template, context):
-    game = context["game"]
-
-    game.enter_combat(enemy_template.create())

@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
 from random import choice, randint 
 from items import EquipItem
-from UI import TextPart, RichText, GameMessage, simple_wrap_in_gamemessage
+from gamemessage import *
+from colors import *
 from loot import get_random_loot
 from effects import DefendingEffect, PoisonEffect, CorrosionEffect, BlindEffect
 
@@ -67,22 +68,22 @@ class Run(Action):
         exits = list(context["location"].next_locations.keys())
 
         if not exits:
-            return [simple_wrap_in_gamemessage("Бежать некуда!")]
+            return [simple_wrap_in_gamemessage("Бежать некуда!", color=YELLOW)]
 
         if roll > 5:
             new_location = choice(exits)
             context["game"].current_enemy = None
             actor.in_fight = False
-            result.append(simple_wrap_in_gamemessage("Вы сбежали."))
+            result.append(simple_wrap_in_gamemessage("Вы сбежали.", color=SYSTEM, char_delay=SLOW_TEXT, delay=100))
             result.extend(Move().execute(actor, new_location, context))
             return result
         
         elif actor.in_fight:
-            return [simple_wrap_in_gamemessage("Сбежать не удалось.")]
+            return [simple_wrap_in_gamemessage("Сбежать не удалось.", color=SYSTEM, char_delay=SLOW_TEXT, delay=100)]
         
         else:
+            result.append(simple_wrap_in_gamemessage("Сбежать не удалось.", color=SYSTEM, char_delay=SLOW_TEXT, delay=100))
             result.append(context["game"].current_event.handle(None, context))
-            result.append(simple_wrap_in_gamemessage("Сбежать не удалось."))
             return result
             
             
@@ -94,19 +95,24 @@ class UseItem(Action):
 
     def execute(self, actor, target, context):
         result = []
-        
-        item = context["game"].selected_item
+
+        item = target if target is not None else context["game"].selected_item
+
+        if item is None:
+            return [simple_wrap_in_gamemessage("Предмет не выбран.")]
 
         if isinstance(item, EquipItem):
             return actor.equipment.equip(item, actor)
 
-        result.append(item.use(actor))
+        item_use_result = item.use(actor)
 
         if item.is_consumable:
             actor.inventory.remove_item(item.name)
 
-        if not result:
-            return [simple_wrap_in_gamemessage(f"Вы впустую потратили {item.name}.")]
+        if not item_use_result:
+            return [simple_wrap_in_gamemessage(f"Вы впустую потратили {item.name}.", color=MISS, char_delay=SLOW_TEXT)]
+        
+        result.append(item_use_result)
 
         return result
 
@@ -118,8 +124,7 @@ class OpenInventory(Action):
 
     def execute(self, actor, target, context):
         game = context["game"]
-        
-        return game.show_inventory()
+        return game.open_inventory()
     
 
 
@@ -141,7 +146,7 @@ class Search(Action):
         if roll > 15:
             text_output = get_random_loot(item_pool, context)
         elif roll > 5:
-            text_output = simple_wrap_in_gamemessage("Вы ничего не находите.")
+            text_output = simple_wrap_in_gamemessage("Вы ничего не находите.", color=MISS)
         else:
             text_output = simple_wrap_in_gamemessage("Тут должно быть негативное событие")
         
@@ -186,31 +191,19 @@ class Attack(CombatAction):
 
         #проверка на промах
         if not try_hit(actor, target):
-            return [simple_wrap_in_gamemessage(f"{actor.name} промахивается!")]
+            return show_miss(actor.name)
 
 
         damage = target.take_damage(damage)
 
         result.append(GameMessage(
-            (
                 RichText()
-                .add(actor.name)
-                .add(actor.print_hp(), color="green")
+                .add(f"[{actor.name}]", color=calculate_name_color(actor))
                 .add("атакует")
-                .add(target.name, color="red")
-            )
+                .add(f"[{target.name}]", color=calculate_name_color(target)), char_delay=FAST_TEXT, delay=100
             ))
         
-        result.append(GameMessage(
-            (
-                RichText()
-                .add(target.name, color="red")
-                .add(target.print_hp(), color="green")
-                .add("получает")
-                .add(damage, color="red")
-                .add("урона!")
-            )
-            ))
+        append_deal_damage(result, target, damage)
             
 
         effect_text = try_apply_all_effects(actor, target, weapon)
@@ -231,7 +224,7 @@ class HeavyAttack(CombatAction):
 
 
     def prepare(self, intent, context):
-        return [simple_wrap_in_gamemessage(f"{intent.actor.name} проводит тяжелую атаку.")]
+        return [simple_wrap_in_gamemessage(f"{intent.actor.name} проводит тяжелую атаку.", char_delay=FAST_TEXT, delay=100)]
         
 
     def resolve(self, intent, context):
@@ -242,7 +235,7 @@ class HeavyAttack(CombatAction):
         weapon = actor.get_weapon()
 
         if not try_hit(actor, target, hit_chance=70):
-            return [simple_wrap_in_gamemessage(f"{actor.name} промахивается!")]
+            return show_miss(actor.name)
         
         damage = calculate_damage(
             actor,
@@ -253,27 +246,15 @@ class HeavyAttack(CombatAction):
         )
 
         result.append(GameMessage(
-            (
                 RichText()
-                .add(actor.name)
-                .add(actor.print_hp(), color="green")
+                .add(f"[{actor.name}]", color=calculate_name_color(actor))
                 .add("атакует")
-                .add(target.name, color="red")
-            )
+                .add(f"[{target.name}]", color=calculate_name_color(target)), char_delay=FAST_TEXT, delay=100
             ))
         
         damage = target.take_damage(damage)
         
-        result.append(GameMessage(
-            (
-                RichText()
-                .add(target.name)
-                .add(target.print_hp(), color="green")
-                .add("получает")
-                .add(damage, color="red")
-                .add("урона!")
-            )
-            ))
+        append_deal_damage(result, target, damage)
 
         effect_text = try_apply_all_effects(actor, target, weapon)
         result.extend(effect_text)
@@ -291,7 +272,7 @@ class AmbushAttack(CombatAction):
 
 
     def prepare(self, intent, context):
-        return [simple_wrap_in_gamemessage(f"{intent.actor.name} устраивает засаду.")]
+        return [simple_wrap_in_gamemessage(f"{intent.actor.name} устраивает засаду.", char_delay=FAST_TEXT, delay=100)]
         
 
     def resolve(self, intent, context):
@@ -302,7 +283,7 @@ class AmbushAttack(CombatAction):
         weapon = actor.get_weapon()
 
         if not try_hit(actor, target, hit_chance=120):
-            return [simple_wrap_in_gamemessage(f"{actor.name} промахивается!")]
+            return show_miss(actor.name)
         
         damage = calculate_damage(
             actor,
@@ -313,26 +294,14 @@ class AmbushAttack(CombatAction):
         )
 
         result.append(GameMessage(
-            (
                 RichText()
                 .add(actor.name)
-                .add(actor.print_hp(), color="green")
-                .add("использует внезапную атаку!")
-            )
+                .add("использует внезапную атаку!"), char_delay=FAST_TEXT, delay=100
             ))
         
         damage = target.take_damage(damage)
         
-        result.append(GameMessage(
-            (
-                RichText()
-                .add(target.name)
-                .add(target.print_hp(), color="green")
-                .add("получает")
-                .add(damage, color="red")
-                .add("урона!")
-            )
-            ))
+        append_deal_damage(result, target, damage)
 
         effect_text = try_apply_all_effects(actor, target, weapon)
         result.extend(effect_text)
@@ -359,15 +328,12 @@ class PoisonStrike(CombatAction):
         actor = intent.actor
 
         if not try_hit(actor, target, hit_chance=120):
-            return [simple_wrap_in_gamemessage(f"{actor.name} не попадает!")]
+            return show_miss(actor.name)
         
         result.append(GameMessage(
-            (
                 RichText()
                 .add(actor.name)
-                .add(actor.print_hp(), color="green")
-                .add("плюет ядом!")
-            )
+                .add("плюет ядом!"), char_delay=FAST_TEXT, delay=100
             ))
         
         result.append(target.add_effect(PoisonEffect(self.duration), actor))
@@ -392,15 +358,12 @@ class CorrosionStrike(CombatAction):
         actor = intent.actor
 
         if not try_hit(actor, target, hit_chance=120):
-            return [simple_wrap_in_gamemessage(f"{actor.name} не попадает!")]
+            return show_miss(actor.name)
         
         result.append(GameMessage(
-            (
                 RichText()
                 .add(actor.name)
-                .add(actor.print_hp(), color="green")
-                .add("плюет кислотой!")
-            )
+                .add("плюет кислотой!"), char_delay=FAST_TEXT, delay=100
             ))
         
         result.append(target.add_effect(CorrosionEffect(self.duration), actor))
@@ -428,13 +391,10 @@ class Defend(CombatAction):
         actor = intent.actor
 
         result = GameMessage(
-            (
                 RichText()
                 .add(actor.name)
-                .add(actor.print_hp(), color="green")
-                .add("ставит блок!")
-            )
-        )
+                .add("ставит блок!"), char_delay=FAST_TEXT, delay=100
+                )  
 
         return result
 
@@ -464,13 +424,10 @@ class InAction(CombatAction):
     def resolve(self, intent, context):
         actor = intent.actor
         result = GameMessage(
-            (
                 RichText()
                 .add(actor.name)
-                .add(actor.print_hp(), color="green")
-                .add("бездействует.")
-            )
-        )
+                .add("бездействует."), char_delay=FAST_TEXT, delay=100
+                )
 
         return result
 
@@ -493,7 +450,7 @@ class EnemyAttack(CombatAction):
 
         #проверка на промах
         if not try_hit(actor, target):
-            return [simple_wrap_in_gamemessage(f"{actor.name} промахивается!")]
+            return show_miss(actor.name)
         
         damage = randomize_damage(actor.get_damage())
 
@@ -502,25 +459,13 @@ class EnemyAttack(CombatAction):
         totally_damage = target.take_damage(damage)
 
         result.append(GameMessage(
-            (
                 RichText()
-                .add(actor.name)
-                .add(actor.print_hp(), color="green")
+                .add(f"[{actor.name}]", color=calculate_name_color(actor))
                 .add("атакует")
-                .add(target.name)
-            )
+                .add(f"[{target.name}]", color=calculate_name_color(target)), char_delay=FAST_TEXT, delay=100
             ))
         
-        result.append(GameMessage(
-            (
-                RichText()
-                .add(target.name)
-                .add(target.print_hp(), color="green")
-                .add("получает")
-                .add(damage, color="red")
-                .add("урона!")
-            )
-            ))
+        append_deal_damage(result, target, totally_damage)
 
         effect_text = try_apply_all_effects(actor, target, weapon=None)
         result.extend(effect_text)
@@ -540,7 +485,7 @@ class ElementalSelfExplosion(CombatAction):
     def prepare(self, intent, context):
         actor = intent.actor
 
-        return [simple_wrap_in_gamemessage(f"{actor.name} внезапно раздувается.")]
+        return [simple_wrap_in_gamemessage(f"{actor.name} внезапно раздувается.", char_delay=FAST_TEXT, delay=100)]
 
     
     def resolve(self, intent, context):
@@ -553,23 +498,12 @@ class ElementalSelfExplosion(CombatAction):
         totally_damage = target.take_damage(damage)
 
         result.append(GameMessage(
-            (
                 RichText()
-                .add(actor.name)
-                .add("взрывается!")
-            )
+                .add(f"[{actor.name}]", color=calculate_name_color(actor))
+                .add("взрывается!"), delay=100
             ))
         
-        result.append(GameMessage(
-            (
-                RichText()
-                .add(target.name)
-                .add(target.print_hp(), color="green")
-                .add("получает")
-                .add(damage, color="red")
-                .add("урона!")
-            )
-            ))
+        append_deal_damage(result, target, totally_damage)
         
         if self.element:
             result.append(target.add_effect(self.element, actor))
@@ -602,24 +536,12 @@ class DustExplosion(CombatAction):
         totally_damage = target.take_damage(damage)
 
         result.append(GameMessage(
-            (
                 RichText()
-                .add(actor.name)
-                .add(actor.print_hp(), color="green")
-                .add("использует пыльный взрыв!")
-            )
+                .add(f"[{actor.name}]", color=calculate_name_color(actor))
+                .add("использует пыльный взрыв!"), char_delay=FAST_TEXT, delay=100
             ))
         
-        result.append(GameMessage(
-            (
-                RichText()
-                .add(target.name)
-                .add(target.print_hp(), color="green")
-                .add("получает")
-                .add(damage, color="red")
-                .add("урона!")
-            )
-            ))
+        append_deal_damage(result, target, totally_damage)
 
         if randint(1, 10) < 8:
             result.append(target.add_effect(BlindEffect(duration=4), actor))
@@ -720,3 +642,32 @@ def randomize_damage(damage):
 
     return damage
 
+
+
+def append_deal_damage(result, target, damage):
+
+    result.append(GameMessage(
+                RichText()
+                .add(f"[{target.name}]", color=calculate_name_color(target))
+                .add("получает")
+                .add(damage, color=RED)
+                .add("урона!", color=RED), char_delay=FAST_TEXT, delay=100
+            ))
+    
+
+
+
+def show_miss(actor_name):
+
+    return GameMessage(
+                RichText().add(f"{actor_name} промахивается!", color=MISS), delay=100
+            )
+
+
+def calculate_name_color(entity):
+
+    if type(entity).__name__ == "Player":
+        return PLAYER_NAME
+    
+    elif type(entity).__name__ == "Enemy":
+        return ENEMY_NAME

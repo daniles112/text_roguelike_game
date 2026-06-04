@@ -1,33 +1,72 @@
 from abc import ABC, abstractmethod
 from random import choice, choices
 from entities import ENEMIES
-from UI import color_text, Colors, TextPart, RichText, GameMessage, simple_wrap_in_gamemessage
+from gamemessage import *
 from loot import Loot, LootTable, get_random_loot, choose_random_item, get_loot
 
 from dataclasses import dataclass
 from typing import List, Tuple, Callable, Any, Dict
 from utils import take_damage_to_player, start_combat_with_enemy
+from colors import *
 
+
+def combine_event_text(text, result, color=None):
+    """Объединяет базовый текст события с результатом исхода.
+
+    Если результат уже GameMessage, возвращаем два сообщения:
+    1) текст события, 2) результат.
+    Если результат список, сохраняем порядок и оборачиваем строки в GameMessage.
+    """
+    if isinstance(result, GameMessage):
+        if text:
+            return [simple_wrap_in_gamemessage(text, color=color), result]
+        return result
+
+    if isinstance(result, list):
+        output = []
+        if text:
+            output.append(simple_wrap_in_gamemessage(text, color=color))
+        for item in result:
+            if isinstance(item, str):
+                output.append(simple_wrap_in_gamemessage(item, color=color))
+            else:
+                output.append(item)
+        return output
+
+    if result is None:
+        return simple_wrap_in_gamemessage(text, color=color)
+
+    if isinstance(result, str):
+        return simple_wrap_in_gamemessage(text + result, color=color)
+
+    return [simple_wrap_in_gamemessage(text, color=color), result]
 
 
 class Event(ABC):
-    def __init__(self, name, desk, actions=None):
+
+    def __init__(self, name, desk, choices=None):
         self.name = name
         self.desk = desk
-        self.actions = actions
+        self._choices = choices
+
+    @property
+    def choices(self):
+        return self._choices
 
     @abstractmethod
     def start(self, target):
         return (self.desk + "\n" + 
-                "Как вы поступите?" + "\n".join(self.actions.keys()))
+                "Как вы поступите?" + "\n".join(self.choices.keys()))
     
 
     def handle(self, text, context):
+
         text = text.strip().lower()
         action = None
-        for action_name, action_callable in self.actions.items():
-            if action_name.strip().lower() == text:
-                action = action_callable
+
+        for choice_name, choice_callable in self.choices.items():
+            if choice_name.strip().lower() == text:
+                action = choice_callable
                 break
 
         if not action:
@@ -86,17 +125,13 @@ class FightEvent(Event):
         super().__init__(
             name="fight",
             desk="Похоже, что боя не избежать...",
-            actions=None
-                     ) 
+            choices=None) 
 
     def start(self, context):
         result = []
 
-        rich_text_1 = RichText().add("Вы замечаете движение...", color="red")
-        result.append(GameMessage(rich_text_1))
-        
-        rich_text_2 = RichText().add("Ваши действия:\nЖдать\nБежать")
-        result.append(GameMessage(rich_text_2))
+        rich_text_1 = RichText().add("Вы замечаете движение...", color=RED)
+        result.append(GameMessage(rich_text_1, char_delay=DRAMATIC_TEXT))
 
         return {"text": result, "next_state": "precombat"}
     
@@ -110,7 +145,7 @@ class FightEvent(Event):
             text = text.strip().lower()
 
         if text == "ждать":
-            result.append(simple_wrap_in_gamemessage(self.desk))
+            result.append(simple_wrap_in_gamemessage(self.desk, color=SYSTEM))
             result.extend(game.enter_combat(self.enemy))
             return result
         
@@ -120,12 +155,12 @@ class FightEvent(Event):
             return run_result if isinstance(run_result, list) else [run_result]
         
         elif text == None:
-            result.append(simple_wrap_in_gamemessage(self.desk))
+            result.append(simple_wrap_in_gamemessage(self.desk, color=SYSTEM))
             result.extend(game.enter_combat(self.enemy))
             return result
         
         else:
-            return simple_wrap_in_gamemessage("Неизвестное действие. Выберите: ждать или бежать")
+            return ""
     
 
 
@@ -135,7 +170,7 @@ class LootEvent(Event):
         self.desk = "\n" + desk
         super().__init__(name="loot",
                          desk=self.desk,
-                         actions=None)
+                         choices=None)
         
     def start(self, context):
         return {"text": "", "next_state": None}
@@ -158,7 +193,7 @@ class NothingEvent(Event):
        return {"text": "", "next_state": None}
     
     def handle(self, text, context):
-        return simple_wrap_in_gamemessage(self.desk)
+        return simple_wrap_in_gamemessage(self.desk, color=SOUND, char_delay=SLOW_TEXT)
     
 
 
@@ -184,7 +219,8 @@ class Choice:
 def create_risky_event(
     name: str,
     description: str,
-    choices: List[Choice]
+    choices: List[Choice],
+    color: tuple = None
 ) -> RiskyEvent:
     """
     Удобная фабрика рискованных событий.
@@ -198,7 +234,7 @@ def create_risky_event(
             description=choice.description
         )
     
-    return RiskyEvent(name=name, description=description, choices=choice_dict)
+    return RiskyEvent(name=name, description=description, choices=choice_dict, color=color)
 
 
 
@@ -207,22 +243,22 @@ class RiskyEvent(Event):
     def __init__(self, 
                  name: str,
                  description: str,
-                 choices: dict):  # {"Выбор 1": ChoiceOption, "Выбор 2": ChoiceOption}
+                 choices: dict,
+                 color: tuple):  # {"Выбор 1": ChoiceOption, "Выбор 2": ChoiceOption}
         super().__init__(name, description)
-        self.choices = choices
         self.description = description
+        self._choices = choices
+        self.color = color
+
+    @property
+    def choices(self):
+        return list(self._choices.keys())
+
 
     def start(self, context):
         result = []
-        actions = ""
 
-        result.append(simple_wrap_in_gamemessage(self.description))
-        result.append(simple_wrap_in_gamemessage("Доступные действия:"))
-
-        for choice_text in self.choices.keys():
-            actions += f"• {choice_text}\n"
-
-        result.append(actions)
+        result.append(simple_wrap_in_gamemessage(self.description, color=self.color))
         
         return {"text": result, "next_state": "event"}
     
@@ -230,7 +266,7 @@ class RiskyEvent(Event):
     def handle(self, player_choice: str, context):
         player_choice = player_choice.strip().lower()
         option = None
-        for choice_name, choice_option in self.choices.items():
+        for choice_name, choice_option in self._choices.items():
             if choice_name.strip().lower() == player_choice:
                 option = choice_option
                 break
@@ -238,7 +274,7 @@ class RiskyEvent(Event):
         if not option:
             return "Неизвестный выбор."
 
-        return option.resolve(context)
+        return option.resolve(context, color=self.color)
     
 
 
@@ -268,7 +304,7 @@ class ChoiceOption:
         self.failure_outcomes = failure_outcomes or []
         self.description = description
 
-    def resolve(self, context):
+    def resolve(self, context, color: tuple = None):
         # Объединяем все возможные исходы
         all_outcomes = self.success_outcomes + self.failure_outcomes
         weights = [w for w, outcome in all_outcomes]
@@ -278,9 +314,14 @@ class ChoiceOption:
         
         # Выполняем результат
         if callable(chosen_result):
-            return chosen_result(context)
-        
-        return simple_wrap_in_gamemessage(chosen_result)
+            res = chosen_result(context)
+            if isinstance(res, GameMessage):
+                return res
+            if isinstance(res, str):
+                return simple_wrap_in_gamemessage(res, color=color)
+            return res
+
+        return simple_wrap_in_gamemessage(chosen_result, color=color)
     
 
 # _____ EVENTS ______
@@ -300,16 +341,19 @@ register_risky_event(
         name="crack_in_building",
         description="Проходя мимо одного из зданий, вы замечаете широкую щель. "
                     "Интуиция подсказывает вам, что внутри что-то может быть...",
+        color = LOCATION,
         choices=[
             Choice(
                 name="Просунуть руку",
                 success=[
                     Outcome(lambda ctx: choose_random_item(
                         [("metal_wire", 5), ("stew_can", 3), ("small_medkit", 1)], ctx), 65),
-                    Outcome("Внутри оказалось пусто.", 35)
+                    Outcome("Внутри оказалось пусто.", 35),
                     ],
                 failure=[
-                    Outcome(lambda ctx: f"Вас что-то цапает за руку!\n{take_damage_to_player(8, ctx)}", 35)
+                    Outcome(lambda ctx: combine_event_text(
+                        "Вас что-то цапает за руку!\n",
+                        take_damage_to_player(8, ctx)), 35)
                 ]
             ),
             Choice(
@@ -331,22 +375,30 @@ register_risky_event(
         description="Пробираясь через заросли, вы замечаете странный металлический "
                     "контейнер. Он лежит здесь давно, и покрыт слоем ржавчины, и, похоже, засохшей кровью. " \
                     "Неподалеку слышится странный шум в зарослях.",
+        color = LOCATION,
         choices=[
             Choice(
                 name="Попытаться открыть",
                 success=[
-                    Outcome(lambda ctx: "Вам повезло - контейнер оказался открыт.\n" + get_loot(
-                        LootTable([Loot("dry_fiber", quantity=3, weight=20), 
-                              Loot("colos_thorn", weight=10),
-                              Loot("fleshy_fruit", weight=10),  
-                              Loot("bloody_colos_thorn", weight=1)], rolls=2), ctx), 65),
+                    Outcome(lambda ctx: combine_event_text(
+                        "Вам повезло - контейнер оказался открыт.\n",
+                        get_loot(
+                            LootTable([
+                                Loot("dry_fiber", quantity=3, weight=20),
+                                Loot("colos_thorn", weight=10),
+                                Loot("fleshy_fruit", weight=10),
+                                Loot("bloody_colos_thorn", weight=1)
+                            ], rolls=2), ctx),
+                    ), 65),
                     Outcome("Вам повезло - контейнер оказался открыт.\nЗаглядывая внутрь, " \
                     "вы обнаруживаете, что он полностью пустой.", 35)
                     ],
                 failure=[
                     Outcome("Контейнер оказался заперт замком, который никак не поддается.", 30),
-                    Outcome(lambda ctx: "Вы попадаете в засаду - буквально в нескольких метрах от вас возникает "
-                    "существо\n." + start_combat_with_enemy(ENEMIES["colosnik"], ctx))
+                    Outcome(lambda ctx: combine_event_text(
+                        "Вы попадаете в засаду - буквально в нескольких метрах от вас возникает существо.\n",
+                        start_combat_with_enemy(ENEMIES["colosnik"], ctx),
+                    ))
                 ]
             ),
             Choice(
@@ -355,8 +407,10 @@ register_risky_event(
                     Outcome("Он, если и открыт, скорее всего пустой. В лучшем случае."
                             "В ваших интересах скорее выбраться отсюда.", 85)],
                 failure=[
-                    Outcome(lambda ctx: "Не успевая пройти и пяти метров, вы попадаете в засаду.\n" + 
-                            + start_combat_with_enemy(ENEMIES["colosnik"], ctx), 15)]
+                    Outcome(lambda ctx: combine_event_text(
+                        "Не успевая пройти и пяти метров, вы попадаете в засаду.\n",
+                        start_combat_with_enemy(ENEMIES["colosnik"], ctx),
+                    ), 15)]
                    )
                 ]
             )

@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from UI import health_color, color_text
+#from UI import health_color, color_text
 from random import randint, choice
 from effects import EffectApply, PoisonEffect, CorrosionEffect, BleedEffect
 from actions import DustExplosion, InAction
@@ -71,8 +71,18 @@ class Entity(ABC):
                f"\nБазовый урон: {self.base_damage}")
     
 
+    """
+    def print_hp(self):
+        return color_text(f"[{self.hp}/{self.max_hp}]", health_color(self.hp, self.max_hp))
+    """
+
+
     def get_damage(self):
         return self.base_damage
+    
+
+    def get_base_armor(self):
+        return self.__armor
     
 
     def take_damage(self, damage):
@@ -81,9 +91,6 @@ class Entity(ABC):
         return damage
     
 
-    def print_hp(self):
-        return color_text(f"[{self.hp}/{self.max_hp}]", health_color(self.hp, self.max_hp))
-    
 
     def get_weapon(self):
         if self.weapon:

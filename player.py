@@ -1,14 +1,14 @@
 from entities import Entity
 from actions import Attack, Defend, Run, OpenInventory, CombatAction
-from items import EquipItem
-from UI import simple_wrap_in_gamemessage, GameMessage, TextPart, RichText
-from utils import wrap_text_in_frame
+from gamemessage import *
+from colors import *
+#from utils import wrap_text_in_frame
 
 
 
 class Player(Entity):
     def __init__(self, name, location):
-        super().__init__(name, type="Человек", max_hp=1000, armor=2, base_damage=5)
+        super().__init__(name, type="Человек", max_hp=100, armor=2, base_damage=5)
         self.inventory = Inventory(size=10)
         self.equipment = Equipment()
         self.location = location
@@ -29,8 +29,9 @@ class Player(Entity):
     
 
     def get_armor(self):
-        armor = self.equipment.get_total_stats()["armor"]
-        return self.armor + armor
+        addict_armor = self.equipment.get_total_stats()["armor"]
+
+        return self.armor + addict_armor
     
     
     def get_weapon(self):
@@ -39,7 +40,7 @@ class Player(Entity):
         else:
             return None
 
-
+    """
     def get_available_actions(self):
         result = []
         
@@ -48,7 +49,7 @@ class Player(Entity):
         result.append(simple_wrap_in_gamemessage(actions))
 
         return result
-        
+    """
 
     def take_turn(self, action_key, context):
 
@@ -72,9 +73,10 @@ class Player(Entity):
 
 
 class InventorySlot:
-    def __init__(self, item=None, quantity=0):
+    def __init__(self, index, item=None, quantity=0):
         self.item = item
         self.quantity = quantity
+        self.index = index
 
     @property
     def is_empty(self):
@@ -91,7 +93,7 @@ class InventorySlot:
 class Inventory:
     def __init__(self, size=10):
         self.size = size
-        self.slots = [InventorySlot() for _ in range(size)]
+        self.slots = [InventorySlot(index=i) for i in range(size)]
 
     
     def add_item(self, item, quantity=1):
@@ -100,8 +102,11 @@ class Inventory:
         for slot in self.slots:
             if slot.can_stack(item):
                 slot.quantity += quantity
-                result.append(simple_wrap_in_gamemessage("Вы нашли:"))
-                result.append(simple_wrap_in_gamemessage(item.wrap_in_frame(quantity=quantity)))
+                result.append(GameMessage(
+                    RichText()
+                    .add(f"Вы нашли:", color=LOOT)
+                    .add(f"{item} x{quantity}", color=calculate_item_color(item))
+                ))
 
                 return result
             
@@ -109,13 +114,16 @@ class Inventory:
             if slot.is_empty:
                 slot.item = item
                 slot.quantity = quantity
-                result.append(simple_wrap_in_gamemessage("Вы нашли:"))
-                result.append(simple_wrap_in_gamemessage(item.wrap_in_frame(quantity=quantity)))
+                result.append(GameMessage(
+                    RichText()
+                    .add(f"Вы нашли:", color=LOOT)
+                    .add(f"{item} x{quantity}", color=calculate_item_color(item)), char_delay=SLOW_TEXT
+                ))
 
                 return result
             
         return [simple_wrap_in_gamemessage("Инвентарь полон. Освободите место, "
-        "если хотите получать предметы.")]
+        "если хотите получать предметы.", color=SYSTEM)]
     
     
     def remove_item(self, item, all=False):
@@ -124,8 +132,12 @@ class Inventory:
         for slot in self.slots:
 
             if slot.item and slot.item.name == item:
-                result.append(simple_wrap_in_gamemessage("Вы выбросили:"))
-                result.append(slot.item.wrap_in_frame())
+                result.append(GameMessage(
+                    RichText()
+                    .add(f"Вы выбросили:", color=SYSTEM)
+                    .add(f"{item} x{slot.quantity}", color=calculate_item_color(slot.item))
+                ))
+
 
                 if all:
                     slot.quantity = 0
@@ -138,7 +150,7 @@ class Inventory:
 
                 return result
 
-        return simple_wrap_in_gamemessage("Вы не можете это выбросить.")
+        return simple_wrap_in_gamemessage("Вы не можете это выбросить.", color=WARNING)
     
     
     def get_item_by_name(self, name):
@@ -148,7 +160,8 @@ class Inventory:
         
         return None
 
-
+    # ИСПОЛЬЗУЕТСЯ В КОНСОЛЬНОЙ ВЕРСИИ
+    """
     def display(self, player):
         result = []
 
@@ -165,7 +178,7 @@ class Inventory:
                 result.append(item.wrap_in_frame(quantity=slot.quantity))
 
         return simple_wrap_in_gamemessage("\n".join(result))
-
+    """
     
 
 class Equipment:
@@ -203,10 +216,14 @@ class Equipment:
         self.slots[slot] = item
         player.inventory.remove_item(item.name, all=True)
 
-        result.append("Вы экипировали:")
-        result.append(item)
+        result.append(GameMessage(
+                    RichText()
+                    .add(f"Вы экипировали:", color=SYSTEM)
+                    .add(f"{item}", color=calculate_item_color(item))
+                ))
 
         return result
+    
 
     def unequip(self, slot, player):
         result = []
@@ -220,16 +237,21 @@ class Equipment:
 
         # add_result теперь всегда список
         if len(add_result) > 0 and "полон" in str(add_result[0]):
-            return simple_wrap_in_gamemessage("Инвентарь полон. Освободите место.")
+            return simple_wrap_in_gamemessage("Инвентарь полон. Освободите место.", color=SYSTEM)
         
         self.slots[slot] = None
 
-        result.append("Вы сняли:")
-        result.append(item)
+        result.append(GameMessage(
+                    RichText()
+                    .add(f"Вы сняли:", color=SYSTEM)
+                    .add(f"{item}", color=calculate_item_color(item))
+                ))
 
         return result
     
 
+    # ИСПОЛЬЗУЕТСЯ В КОНСОЛЬНОЙ ВЕРСИИ
+    """
     def display(self, player):
         result = []
         slot_names = {
@@ -251,6 +273,8 @@ class Equipment:
         result.append(f"  • Защита: {player.get_armor()}")
 
         return simple_wrap_in_gamemessage("\n".join(result))
+
+    """
     
 # ВАЖНОЕ ЗАМЕЧЕНИЕ. Если сравнивать для идентичных объекта, результатом сравнения не всегда будет
 # True из-за того, что мы сравниваем ссылки на эти объекты, а ССЫЛКИ уже могут быть разными.

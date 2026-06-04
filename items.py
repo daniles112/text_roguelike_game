@@ -1,6 +1,8 @@
 from effects import EffectApply, PoisonEffect, BleedEffect, CorrosionEffect, RegenEffect, EFFECT_NAMES
-from UI import RARITY_COLORS, Colors, color_text, visible_length, wrap_text
+#from UI import RARITY_COLORS, Colors, color_text, visible_length, wrap_text
 from random import randint
+from gamemessage import *
+from colors import *
 
 
 class Item:
@@ -10,9 +12,13 @@ class Item:
         self.description = description
         self.cost = cost
         self.rarity = rarity
-        self.use_effect = use_effect   # функция
+        self.use_effect = use_effect  # функция
         self.is_consumable = is_consumable
         self.stackable = stackable
+
+        from GUI import get_font_size, ITEM_INVENTORY_RECT
+
+        self.display_font_size = get_font_size(self.name, ITEM_INVENTORY_RECT.width)
 
     def use(self, actor):
         if not self.use_effect:
@@ -21,6 +27,7 @@ class Item:
     
     #def __str__(self):
         #return self.name
+    """
     def show_item(self):
         rarity_color = RARITY_COLORS.get(self.rarity, Colors.RESET)
         width = 58
@@ -58,9 +65,10 @@ class Item:
 
         return "\n".join(lines)
     
+    
 
     def _get_extra_info(self, width: int) -> list:
-        """Переопределяется в дочерних классах"""
+        "Переопределяется в дочерних классах"
         return []
     
 
@@ -88,11 +96,11 @@ class Item:
         rarity_color = RARITY_COLORS.get(self.rarity, Colors.RESET)
 
         return color_text("\n".join(result), color=rarity_color)
-
+    """
 
 
     def __str__(self):
-        return self.wrap_in_frame()
+        return self.name
 
     
     
@@ -122,7 +130,12 @@ class HealItem(Item):
                 heal = self.heal_amount
 
             actor.hp = min(actor.max_hp, actor.hp + heal)
-            result.append(f"{actor.name} восстановил {heal} здоровья. Текущее: {actor.print_hp()}.")
+            result.append(GameMessage(
+                RichText()
+                .add(actor.name)
+                .add("восстановил")
+                .add(f"{heal} ОЗ", color=REGEN)
+            ))
 
         if self.clear_effects:
             for cl_eff in self.clear_effects:
@@ -141,7 +154,7 @@ class HealItem(Item):
             if text:
                 result.append(text)
 
-        return "\n".join(result)
+        return result
     
 
     def clear_effect(self, actor, effect_name, amount):
@@ -173,9 +186,9 @@ class HealItem(Item):
             if text:
                 result.append(text)
         
-        return "\n".join(result)
+        return result
     
-    
+    """
     def _get_extra_info(self, width: int) -> list:
         lines = []
         lines.append("╠" + "═" * width + "╣")
@@ -197,6 +210,7 @@ class HealItem(Item):
                     lines.append(f"║   Полностью снимает {eff.lower()}".ljust(width) + " ║")
 
         return lines
+    """
 
 
 
@@ -208,7 +222,7 @@ class EquipItem(Item):
         self.stats = stats or {}
         self.effects = effects or []
 
-
+    """
     def _get_extra_info(self, width: int) -> list:
         lines = []
         lines.append("╠" + "═" * width + "╣")
@@ -234,7 +248,7 @@ class EquipItem(Item):
                 effect_name = EFFECT_NAMES.get(effect_name_key, "Неизвестный эффект")
                 lines.append(f"║   • {effect_name} ({effect.chance}% шанс)".ljust(width) + " ║")
         return lines
-
+    """
 
 
 class Weapon(EquipItem):
@@ -263,13 +277,14 @@ class Weapon(EquipItem):
         self.crit_chance = crit_chance
         self.effects = effects or []
 
-
+    """
     def _get_extra_info(self, width: int) -> list:
         lines = super()._get_extra_info(width)  # наследуем статы от EquipItem
         if self.armor_pen > 0:
             lines.append(f"║   • Пробивание: {self.armor_pen}".ljust(width) + " ║")
         
         return lines
+    """
 
 
 
@@ -416,7 +431,7 @@ ITEMS = {
                             ,
     "colos_thorn": Weapon(name="Шип Колосника",
                             description="Длинный, затвердевший шип Колосника. " \
-                            "Острый, как игра и твердый, как дерево." ,
+                            "Острый, как игла и твердый, как дерево." ,
                             cost=3,
                             rarity="uncommon",
                             damage=7,
@@ -486,29 +501,18 @@ ITEMS = {
                             )
                             ,
     "test_weapon": Weapon(name="TEST WEAPON",
-                            description="TESTTESTTESTT ESTTESTT ESTTESTTESTT ESTTES TTESTTEST" 
-                            "TESTTESTTESTTES TTESTTESTTES TTESTTESTTEST TESTTESTTESTTESTTEST" 
-                            "TESTTESTT ESTTESTTEST TESTTESTTESTT ESTTESTTESTTEST TESTTESTTEST" 
-                            "TESTTESTTE STTES TTES TTESTTE STTESTTESTTESTTEST TESTTESTTE STTEST" 
-                            "TESTTES TTESTTESTTE STTESTTESTTESTT ESTTESTTES TTESTTESTTESTTEST" 
-                            "TES TTESTT ESTTES TTESTTES TTESTTE STTESTTESTTESTT ESTT ESTTESTTEST" 
-                            "TESTTEST TESTTESTT ESTTESTT ESTTESTTES TTESTTESTTE STTESTTE STTEST",
+                            description="TESTTE STTESTT ESTTESTT ESTTES TTESTT ESTTES TTES TTEST" 
+                            "TESTTEST TESTTES TTESTTES TTES TTESTTE STTEST TESTTESTT ESTTESTTEST" 
+                            "TESTTE STT ESTTE STTEST TESTTES TTESTT ESTTESTTES TTEST TESTTEST TEST" 
+                            ,
                             cost=7,
                             rarity="legendary",
                             damage=8,
                             armor_pen=0,
-                            effects=[EffectApply(BleedEffect, chance=100, duration=3)]
+                            effects=[EffectApply(BleedEffect, chance=100, duration=3),
+                                     EffectApply(PoisonEffect, chance=100, duration=3),
+                                     EffectApply(CorrosionEffect, chance=100, duration=3)]
                             )
         }
 
 
-
-
-ITEMS_RARITY = {
-    "garbage": "мусор",
-    "common": "обычная",
-    "uncommon": "ценная",
-    "rare": "редкая",
-    "epic": "уникальная",
-    "legendary": "исключительная"
-}
