@@ -80,6 +80,11 @@ while game.running:
 
     game.typewriter.update()
 
+    fps = clock.get_fps()
+    pygame.display.set_caption(f"FPS: {fps:.1f}")
+    fps_surface = FONT_SMALL.render(f"FPS: {fps:.1f}", False, TEXT)
+    screen.blit(fps_surface, (10, 10))
+
     pygame.display.flip()
 
     clock.tick(60)

@@ -44,6 +44,8 @@ class Game:
         self.generator = WorldGenerator(LOCATION_TEMPLATES)
         self.world = WorldState()
         self.log = []
+        self._cached_log_lines = []
+        self._log_dirty = True
         self.typewriter = None
         self.scroll_offset = 0
         self.running = False

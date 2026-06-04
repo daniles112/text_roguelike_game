@@ -71,6 +71,7 @@ class TypeWriter:
                 if now - self.finish_time >= self.current_gamemessage.delay:
 
                     self.game.log.append(self.current_gamemessage)
+                    self.game._log_dirty = True
 
                     self.last_finished = self.current_gamemessage
 

@@ -13,6 +13,9 @@ scanlines = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
 for y in range(0, HEIGHT, 4):
     pygame.draw.line(scanlines, (0,0,0, 150), (0,y), (WIDTH,y))
 
+noise_surface = pygame.Surface((WIDTH, 4), pygame.SRCALPHA)
+overlay_surface = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+
 
 class State(ABC):
 
@@ -59,26 +62,21 @@ class State(ABC):
 
                 alpha = randint(5,20)
 
-                noise = pygame.Surface((WIDTH, 4), pygame.SRCALPHA)
+                noise_surface.fill((120,255,120,alpha))
 
-                noise.fill((120,255,120,alpha))
-
-                screen.blit(noise,(0,y))
+                screen.blit(noise_surface,(0,y))
 
         # СДВИГ ЭКРАНА
-        frame = screen.copy()
-
         offset_x = 0
         if random() < 0.02:
             offset_x = randint(-2,2)
-
-        screen.blit(frame, (offset_x,0))
+            frame = screen.copy()
+            screen.blit(frame, (offset_x,0))
 
         # ОВЕРЛЕЙ
-        overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         brightness = 30 + sin(time*2)*5
-        overlay.fill((20, 40, 20, brightness))
-        screen.blit(overlay, (0,0))
+        overlay_surface.fill((20, 40, 20, brightness))
+        screen.blit(overlay_surface, (0,0))
                                                     
 
     def draw(self, screen):

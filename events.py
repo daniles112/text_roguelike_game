@@ -10,6 +10,8 @@ from utils import take_damage_to_player, start_combat_with_enemy
 from colors import *
 
 
+
+
 def combine_event_text(text, result, color=None):
     """Объединяет базовый текст события с результатом исхода.
 
@@ -348,19 +350,18 @@ register_risky_event(
                 success=[
                     Outcome(lambda ctx: choose_random_item(
                         [("metal_wire", 5), ("stew_can", 3), ("small_medkit", 1)], ctx), 65),
-                    Outcome("Внутри оказалось пусто.", 35),
+                    Outcome(simple_wrap_in_gamemessage("Внутри оказалось пусто.", color=SYSTEM), 35),
                     ],
                 failure=[
                     Outcome(lambda ctx: combine_event_text(
-                        "Вас что-то цапает за руку!\n",
+                        simple_wrap_in_gamemessage("Вас что-то цапает за руку!", color=WARNING),
                         take_damage_to_player(8, ctx)), 35)
                 ]
             ),
             Choice(
                 name="Пройти мимо",
                 success=[
-                    Outcome("Еще чего. Только черт знает что там может поджидать."
-                                 " А если там ловушка? Лучший вариант - не лезть, конечно же.", 100)]
+                    Outcome(simple_wrap_in_gamemessage("Не лучшая идея.", color=SOUND), 100)]
                    )
                 ]
             )
@@ -381,7 +382,7 @@ register_risky_event(
                 name="Попытаться открыть",
                 success=[
                     Outcome(lambda ctx: combine_event_text(
-                        "Вам повезло - контейнер оказался открыт.\n",
+                        simple_wrap_in_gamemessage("Вам повезло - контейнер оказался открыт."),
                         get_loot(
                             LootTable([
                                 Loot("dry_fiber", quantity=3, weight=20),
@@ -390,13 +391,15 @@ register_risky_event(
                                 Loot("bloody_colos_thorn", weight=1)
                             ], rolls=2), ctx),
                     ), 65),
-                    Outcome("Вам повезло - контейнер оказался открыт.\nЗаглядывая внутрь, " \
-                    "вы обнаруживаете, что он полностью пустой.", 35)
+                    Outcome(simple_wrap_in_gamemessage("Вам повезло - контейнер оказался открыт.\nЗаглядывая внутрь, "
+                    "вы обнаруживаете, что он полностью пустой."), 35)
                     ],
                 failure=[
-                    Outcome("Контейнер оказался заперт замком, который никак не поддается.", 30),
+                    Outcome(simple_wrap_in_gamemessage("Контейнер оказался заперт замком, который "
+                    "никак не поддается.", color=SYSTEM), 30),
                     Outcome(lambda ctx: combine_event_text(
-                        "Вы попадаете в засаду - буквально в нескольких метрах от вас возникает существо.\n",
+                        simple_wrap_in_gamemessage("Вы попадаете в засаду - буквально в "
+                        "нескольких метрах от вас возникает существо.", color=RED),
                         start_combat_with_enemy(ENEMIES["colosnik"], ctx),
                     ))
                 ]
@@ -404,11 +407,11 @@ register_risky_event(
             Choice(
                 name="Обойти стороной",
                 success=[
-                    Outcome("Он, если и открыт, скорее всего пустой. В лучшем случае."
-                            "В ваших интересах скорее выбраться отсюда.", 85)],
+                    Outcome(simple_wrap_in_gamemessage("...", color=SOUND), 85)],
                 failure=[
                     Outcome(lambda ctx: combine_event_text(
-                        "Не успевая пройти и пяти метров, вы попадаете в засаду.\n",
+                        simple_wrap_in_gamemessage("Не успевая пройти и пяти метров, " \
+                        "вы попадаете в засаду.", color=RED),
                         start_combat_with_enemy(ENEMIES["colosnik"], ctx),
                     ), 15)]
                    )

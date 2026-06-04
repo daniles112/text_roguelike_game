@@ -78,78 +78,73 @@ class Button:
         self.clicked_once = False
 
         self.rect = pygame.Rect(x, y, width, height)
+        self._cached_font = None
+        self._text_surface = None
+        self._text_surface_hover = None
+        self._text_surface_done = None
+        self._hotkey_surface = None
 
-
-    @property
-    def hotkey_name(self):
-
+        self.hotkey_name = None
         if self.hotkey:
-
             key_name = pygame.key.name(self.hotkey).upper()
-
             if key_name == "ESCAPE":
                 key_name = "ESC"
+            self.hotkey_name = key_name
 
-            return key_name
-        
 
+    def _ensure_surfaces(self, font):
+        if self._cached_font is font and self._text_surface is not None:
+            return
+
+        self._cached_font = font
+        self._text_surface = font.render(self.text, False, TERMINAL_GREEN)
+        self._text_surface_hover = font.render(f">>  {self.text}", False, DIM_GREEN)
+        self._text_surface_done = font.render(self.text, False, DIM_GREEN)
+
+        if self.hotkey_name:
+            self._hotkey_surface = font.render(f"[{self.hotkey_name}]", False, TERMINAL_GREEN)
+        else:
+            self._hotkey_surface = None
 
     def draw(self, screen, font, pressed_keys):
-        
-        if self.diposable and self.clicked_once:
+        self._ensure_surfaces(font)
 
-            rendered = font.render(f"{self.text}", False, DIM_GREEN)
+        if self.diposable and self.clicked_once:
+            rendered = self._text_surface_done
             text_rect = rendered.get_rect(center=self.rect.center)
 
             if self.center:
                 screen.blit(rendered, text_rect)
-
-            else: 
+            else:
                 screen.blit(rendered, (self.rect.x+10, self.rect.y))
 
-            pygame.draw.line(screen, DIM_GREEN, (text_rect.left-5, text_rect.center[1]+2), 
-                                                (text_rect.right+5, text_rect.center[1]+2),
-                                                width=3)
-
+            pygame.draw.line(screen, DIM_GREEN,
+                             (text_rect.left-5, text_rect.center[1]+2),
+                             (text_rect.right+5, text_rect.center[1]+2),
+                             width=3)
             return
 
         hovered = self.rect.collidepoint(pygame.mouse.get_pos())
-
-        hotkey_pressed = (
-            self.hotkey is not None
-            and pressed_keys[self.hotkey]
-            )
+        hotkey_pressed = self.hotkey is not None and pressed_keys[self.hotkey]
 
         if hovered or hotkey_pressed:
-            color = DIM_GREEN
-            cursor = ">>"
+            rendered = self._text_surface_hover
         else:
-            color = TERMINAL_GREEN
-            cursor = ""
-
-        rendered = font.render(f"{cursor}  {self.text}", False, color)
+            rendered = self._text_surface
 
         text_rect = rendered.get_rect(center=self.rect.center)
 
         if self.center:
             screen.blit(rendered, text_rect)
             hotkey_text_location = (text_rect.right+20, text_rect.y)
-
-        else: 
+        else:
             screen.blit(rendered, (self.rect.x+10, self.rect.y))
             hotkey_text_location = (self.rect.left-25, self.rect.y)
 
-        key_name = self.hotkey_name
-
-        if key_name:
-            
-            hotkey_text = font.render(f"[{key_name}]", False, TERMINAL_GREEN)
-
-            screen.blit(hotkey_text, hotkey_text_location)
-
+        if self._hotkey_surface:
+            screen.blit(self._hotkey_surface, hotkey_text_location)
 
     def clicked(self, pos):
-
         return self.rect.collidepoint(pos)
 
 
@@ -421,7 +416,11 @@ def draw_messages(screen, game, font, scroll_offset):
     line_height = 35
     max_visible_lines = max(0, (LOG_RECT.height - 50) // line_height)
 
-    all_lines = prepare_visible_log(log, max_width)
+    if getattr(game, '_log_dirty', True):
+        game._cached_log_lines = prepare_visible_log(log, max_width)
+        game._log_dirty = False
+
+    all_lines = list(game._cached_log_lines)
 
     visible_parts = game.typewriter.get_visible_part()
     if visible_parts:
