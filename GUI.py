@@ -106,6 +106,7 @@ class Button:
         else:
             self._hotkey_surface = None
 
+
     def draw(self, screen, font, pressed_keys):
         self._ensure_surfaces(font)
 
