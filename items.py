@@ -25,84 +25,9 @@ class Item:
             return "Этот предмет нельзя использовать."
         return self.use_effect(actor)
     
-    #def __str__(self):
-        #return self.name
-    """
-    def show_item(self):
-        rarity_color = RARITY_COLORS.get(self.rarity, Colors.RESET)
-        width = 58
-        lines = []
-
-        # === Верхняя рамка ===
-        lines.append("╔" + "═" * width + "╗")
-        lines.append("║" + color_text(self.name.center(width), rarity_color) + "║")
-        lines.append("╠" + "═" * width + "╣")
-
-        # === Тип и редкость ===
-        lines.append(f"║ Тип: {self.types.upper().ljust(width - 7)} ║")
-        
-        item_rarity = ITEMS_RARITY.get(self.rarity, "неизвестно").upper()
-        colored_rarity = color_text(item_rarity, rarity_color)
-
-        visible_len = visible_length(colored_rarity)
-        padding = (width - 12) - visible_len  
-
-        rarity_line = f"║ Редкость: {colored_rarity}{' ' * padding} ║"
-        lines.append(rarity_line)
-        
-        lines.append("╠" + "═" * width + "╣")
-
-        # === Описание ===
-        desc_lines = wrap_text(self.description, width - 4)
-        for chunk in desc_lines:
-            lines.append("║ " + chunk.ljust(width - 2) + " ║")
-
-        # === Дополнительные секции (переопределяются в дочерних классах) ===
-        lines.extend(self._get_extra_info(width))
-
-        # === Нижняя рамка ===
-        lines.append("╚" + "═" * width + "╝")
-
-        return "\n".join(lines)
-    
-    
-
-    def _get_extra_info(self, width: int) -> list:
-        "Переопределяется в дочерних классах"
-        return []
-    
-
-    def wrap_in_frame(self,
-                      left_upper="╔",
-                      side_hor="═",
-                      side_ver="║",
-                      right_upper="╗",
-                      left_lower="╚",
-                      right_lower="╝",
-                      quantity=1):
-        
-        result = []
-        result.append(left_upper + side_hor * (len(self.name) + 2) + right_upper)
-        result.append(f"{side_ver} " + self.name + f" {side_ver}")
-        result.append(left_lower + side_hor * (len(self.name) + 2) + right_lower)
-
-        if quantity > 1:
-            result[0] += side_hor * (len(str(quantity)) + 3) + right_upper
-            result[1] += f" x{quantity} " + side_ver
-            result[2] += side_hor * (len(str(quantity)) + 3) + right_lower
-
-
-
-        rarity_color = RARITY_COLORS.get(self.rarity, Colors.RESET)
-
-        return color_text("\n".join(result), color=rarity_color)
-    """
-
 
     def __str__(self):
         return self.name
-
-    
     
 
 
@@ -188,29 +113,7 @@ class HealItem(Item):
         
         return result
     
-    """
-    def _get_extra_info(self, width: int) -> list:
-        lines = []
-        lines.append("╠" + "═" * width + "╣")
 
-        if isinstance(self.heal_amount, tuple):
-            heal = f"{self.heal_amount[0]}-{self.heal_amount[1]}"
-        else:
-            heal = self.heal_amount
-
-        if heal != 0:
-            lines.append(f"║   • Лечение: {heal}".ljust(width) + " ║")
-
-        if self.clear_effects:
-            for eff in self.clear_effects:
-                if isinstance(eff, tuple):
-                    eff_name, amount = eff
-                    lines.append(f"║   Ослабляет {eff_name.lower()} на {amount} ед.".ljust(width) + " ║")
-                else:
-                    lines.append(f"║   Полностью снимает {eff.lower()}".ljust(width) + " ║")
-
-        return lines
-    """
 
 
 
@@ -222,33 +125,7 @@ class EquipItem(Item):
         self.stats = stats or {}
         self.effects = effects or []
 
-    """
-    def _get_extra_info(self, width: int) -> list:
-        lines = []
-        lines.append("╠" + "═" * width + "╣")
-        lines.append("║ Характеристики:".ljust(width) + " ║")
 
-        for stat, value in self.stats.items():
-            stat_name = {"armor": "Защита", "damage": "Урон"}.get(stat, stat)
-            lines.append(f"║   • {stat_name}: {value}".ljust(width) + " ║")
-
-        lines.extend(self._get_effects_section(width))
-        return lines
-
-
-    def _get_effects_section(self, width: int) -> list:
-        if not self.effects:
-            return []
-        lines = []
-        lines.append("╠" + "═" * width + "╣")
-        lines.append("║ Эффекты:".ljust(width) + " ║")
-        for effect in self.effects:
-            if hasattr(effect, 'effect_cls'):
-                effect_name_key = effect.effect_cls.__name__.replace("Effect", "")
-                effect_name = EFFECT_NAMES.get(effect_name_key, "Неизвестный эффект")
-                lines.append(f"║   • {effect_name} ({effect.chance}% шанс)".ljust(width) + " ║")
-        return lines
-    """
 
 
 class Weapon(EquipItem):
@@ -277,15 +154,7 @@ class Weapon(EquipItem):
         self.crit_chance = crit_chance
         self.effects = effects or []
 
-    """
-    def _get_extra_info(self, width: int) -> list:
-        lines = super()._get_extra_info(width)  # наследуем статы от EquipItem
-        if self.armor_pen > 0:
-            lines.append(f"║   • Пробивание: {self.armor_pen}".ljust(width) + " ║")
-        
-        return lines
-    """
-
+ 
 
 
 
@@ -378,7 +247,7 @@ ITEMS = {
                             "\nмассовая доля жира — не менее 8,5%;"
                             "\nмассовая доля сухих веществ молока — не менее 28%;"
                             "\nмассовая доля сахарозы — 43,5%." \
-                            "\nКалорийность составляет около 320–330 ккал на 100 граммов."
+                            "\nКалорийность составляет около 320-330 ккал на 100 граммов."
                             "\nИСПОЛЬЗОВАНИЕ: Восстанавливает 30 ед. здоровья. ",
                             cost=3,
                             rarity="uncommon",
@@ -451,6 +320,13 @@ ITEMS = {
                             effects=[EffectApply(BleedEffect, chance=50, duration=3)]
                             )
                             ,
+    "black_berry": HealItem(name="Черная ягода",
+                            description="Бля хер его знает, потом придумаю.",
+                            cost=1,
+                            rarity="common",
+                            heal_amount=5,
+                            ),
+                            
     "dull_knife": Weapon(name="Затупленный нож",
                             description="Нож, который служит вам верой и правдой. " \
                             "Он у вас уже очень долгое время, и за этот промежуток " \

@@ -7,12 +7,14 @@ from random import randint
 
 
 ITEMS_POOL = {
+    "default": {"old_can": 1},
     "garbage": {"old_can": 1, "rusty_plate": 1, "metal_wire": 1},
     "food": {"stew_can": 2, "sprats_can": 2, "milk_can": 1, "crumbs": 2},
     "medical": {"small_medkit": 1},
     "equip_low_tier": {"cloth_bandage": 3, "sharp_knife": 1},
     "low_tier_foodshop": {"old_can": 7, "stew_can": 2, "sprats_can": 2, "milk_can": 1, "crumbs": 3},
-    "grassfield": {"dry_sorrel": 5, "wormwood_root": 3, "dry_fiber": 7}
+    "grassfield": {"dry_sorrel": 5, "wormwood_root": 3, "dry_fiber": 7},
+    "overgrown": {"sturdy_vine": 1}
 }
 
 

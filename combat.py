@@ -203,6 +203,8 @@ class CombatManager:
 
             text = intent.action.prepare(intent, context)
 
+            
+
             if text:
                 result.append(text)
             
@@ -269,7 +271,7 @@ class CombatManager:
                 else:
                     result.append(loot)
 
-            result.append(simple_wrap_in_gamemessage("Бой окончен."))    
+            result.append(simple_wrap_in_gamemessage("Бой окончен."))
 
             return result
         

@@ -65,7 +65,7 @@ class Run(Action):
 
         roll = randint(0, 10)
 
-        exits = list(context["location"].next_locations.keys())
+        exits = list(context["location"].exits.keys())
 
         if not exits:
             return [simple_wrap_in_gamemessage("Бежать некуда!", color=YELLOW)]
@@ -129,7 +129,7 @@ class OpenInventory(Action):
 
 
 class Search(Action):
-    def __init__(self, text):
+    def __init__(self, text=None):
         super().__init__("Обыскать", consumes_turn=False)
         self.text = text
 
@@ -137,20 +137,24 @@ class Search(Action):
         result = []
         text_output = None
 
-        context["location"].search_data["searched"] = True
+        context["location"].search_data["is_searched"] = True
 
-        item_pool = context["location"].search_data["loot_pool"]
+        item_pool = context["location"].search_data.get("loot_pool", "default")
 
         roll = randint(0, 20)
 
         if roll > 15:
             text_output = get_random_loot(item_pool, context)
-        elif roll > 5:
-            text_output = simple_wrap_in_gamemessage("Вы ничего не находите.", color=MISS)
+        elif roll > 10:
+            text_output = simple_wrap_in_gamemessage("Вы быстро проходитесь по " \
+            "всем интересным местам, но ничего не находите.", color=MISS)
         else:
-            text_output = simple_wrap_in_gamemessage("Тут должно быть негативное событие")
+            text_output = simple_wrap_in_gamemessage("Вы тратите умеренное количество на поиски. " \
+            "Здесь ничего нет.", color=MISS)
+            context["game"].world.danger_level += 1
         
-        result.append(simple_wrap_in_gamemessage(self.text))
+        if self.text:
+            result.append(simple_wrap_in_gamemessage(self.text))
         
         if isinstance(text_output, list):
             result.extend(text_output)

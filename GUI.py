@@ -15,6 +15,8 @@ INFO_RECT = pygame.Rect(700, 50, 220, 200)
 
 LOCATIONS_RECT = pygame.Rect(375, 500, 220, 0)
 
+OBJECTS_RECT = pygame.Rect(700, 375, 220, 0)
+
 ITEM_DESCRIPTION_RECT = pygame.Rect(360, 80, 300, 420)
 
 INVENTORY_RECT = ""
@@ -54,6 +56,24 @@ font = FONT_MAIN
 small_font = FONT_SMALL
 
 
+# ЗАКЕШИРОВАННЫЙ ТЕКСТ
+class TextCache:
+    def __init__(self, font):
+        self.font = font
+        self.cache = {}
+
+    def get_text(self, text, color=TEXT, antialias=False):
+        key = (text, color, antialias)
+
+        if key not in self.cache:
+            self.cache[key] = self.font.render(text, antialias, color)
+
+        return self.cache[key]
+
+# ЗАКЕШИРОВАННЫЙ ТЕКСТ
+text_cache_small = TextCache(small_font)
+text_cache_main = TextCache(font)
+text_cache_big = TextCache(big_font)
 
 
 
@@ -68,13 +88,15 @@ class Button:
                  height=30, 
                  hotkey=None, 
                  center=True,
-                 diposable=False):
+                 disposable=False,
+                 turn_off=False):
         
         self.text = text
         self.command = command
         self.hotkey = hotkey
         self.center = center
-        self.diposable = diposable
+        self.disposable = disposable
+        self.turn_off = turn_off
         self.clicked_once = False
 
         self.rect = pygame.Rect(x, y, width, height)
@@ -110,7 +132,7 @@ class Button:
     def draw(self, screen, font, pressed_keys):
         self._ensure_surfaces(font)
 
-        if self.diposable and self.clicked_once:
+        if (self.disposable and self.clicked_once) or self.turn_off:
             rendered = self._text_surface_done
             text_rect = rendered.get_rect(center=self.rect.center)
 
@@ -842,18 +864,62 @@ def draw_item_details(screen, item, font, small_font):
                 
 
 
-
-def draw_next_locations(screen, buttons, font):
+def draw_next_locations(screen, buttons):
 
     x = LOCATIONS_RECT.x
     y = LOCATIONS_RECT.y
     width = LOCATIONS_RECT.width
     heigth = len(buttons) * 45
 
-    text = font.render("ПЕРЕЙТИ:", False, TEXT_DARK)
+    text_surf = text_cache_main.get_text("ПЕРЕЙТИ:", TEXT_DARK)
 
-    screen.blit(text, (x, y))
+    screen.blit(text_surf, (x, y))
 
+
+
+def draw_objects(screen):
+    x = OBJECTS_RECT.x
+    y = OBJECTS_RECT.y
+
+    text_surf = text_cache_main.get_text("ОБЪЕКТЫ:", TEXT_DARK)
+    screen.blit(text_surf, (x+25, y-25))
+
+
+
+"""
+def draw_location_debug_info(screen, location, font, small_font, x, y, width=650):
+
+    if not location:
+        return
+
+    panel = pygame.Rect(x, y, width, 130)
+    pygame.draw.rect(screen, PANEL, panel)
+    pygame.draw.rect(screen, BORDER, panel, width=2)
+
+    lines = []
+    lines.append("DEBUG: ЛОКАЦИЯ")
+    lines.append(f"key: {getattr(location, 'key', getattr(location, 'uid', 'unknown'))}")
+    if hasattr(location, 'tags'):
+        tags = location.tags if isinstance(location.tags, (list, set, tuple)) else [location.tags]
+        lines.append(f"tags: {', '.join(sorted(tags))}")
+    if hasattr(location, 'search_data'):
+        lines.append(f"searched: {location.search_data.get('searched')}")
+    if hasattr(location, 'actions'):
+        if isinstance(location.actions, dict):
+            lines.append(f"actions: {', '.join(location.actions.keys())}")
+        else:
+            lines.append(f"actions: {location.actions}")
+
+    lines.append("переходы:")
+    for name, value in location.next_locations.items():
+        lines.append(f"  {name} -> {value}")
+
+    draw_y = y + 10
+    for line in lines:
+        text_surface = small_font.render(line, False, TEXT)
+        screen.blit(text_surface, (x + 10, draw_y))
+        draw_y += 22
+"""
 
     
 

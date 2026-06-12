@@ -1,6 +1,6 @@
 from game import Game
 from player import Player
-from data import LOCATION_TEMPLATES
+from locations import start_loc
 from items import ITEMS
 from GUI import *
 from time import sleep
@@ -13,14 +13,10 @@ from typewriter import TypeWriter
 
 
 
-
-
-
-
 #__________________INIT______________________
 
 
-start_location = LOCATION_TEMPLATES["start"].create()
+start_location = start_loc
 
 character = Player("Дил", location=start_location)
 inventory = character.inventory

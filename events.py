@@ -56,6 +56,7 @@ class EventFactory(ABC):
 class NothingEventFactory(EventFactory):
     def __init__(self, desk):
         self.desk = desk
+        
     def create(self, context):
         return NothingEvent(self.desk)
 
@@ -64,9 +65,10 @@ class NothingEventFactory(EventFactory):
 class LootEventFactory(EventFactory):
     def __init__(self, desk):
         self.desk = desk
+
     def create(self, context):
         location = context["location"]
-        return LootEvent(location.search_data["loot_pool"], self.desk)
+        return LootEvent(location.loot_pool, self.desk)
 
 
 

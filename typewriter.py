@@ -32,7 +32,6 @@ class TypeWriter:
 
         self.current_gamemessage = self.queue[0]
 
-        # build full text and keep per-part texts (with trailing space)
         part_texts = []
         message_text = ""
 
@@ -125,3 +124,26 @@ class TypeWriter:
         
     def part_skip(self):
         self.visible_chars += 25
+        
+        if self.current_gamemessage:
+            self.current_gamemessage.delay = 0
+
+    
+    def skip_all(self):
+
+        for game_message in self.queue:
+            self.game.log.append(game_message)
+
+        self.game._log_dirty = True
+        
+        self.queue.clear()
+        self.current_gamemessage = None
+        self.current_message_text = ""
+        self._part_texts = []
+        self.visible_chars = 0
+        self.max_visible_chars = 0
+        self.finish_time = None
+
+        self.last_finished = None
+        
+        self.game.scroll_offset = scroll_to_bottom(self.game.log)

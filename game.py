@@ -1,10 +1,10 @@
 
-from actions import Move, OpenInventory, UseItem, Run
+from actions import Move, OpenInventory, UseItem, Run, Search
 from combat import CombatManager
-from data import WorldGenerator, WorldState, LOCATION_TEMPLATES
+from locations import WorldState
 from random import choices
 from enum import Enum
-from states_handler import CombatState, PreCombatState, InventoryState, EquipmentState, ExploreState, EventState
+from states_handler import CombatState, PreCombatState, InventoryState, EquipmentState, ExploreState, EventState, PreviewState
 from gamemessage import *
 from colors import *
 
@@ -18,6 +18,7 @@ class GameState(Enum):
     EVENT = "event"
     INVENTORY = "inventory"
     EQUIPMENT = "equipment"
+    PREVIEW = "preview"
     GAME_OVER = "game_over"
 
 
@@ -32,16 +33,17 @@ class Game:
             "equipment": EquipmentState(self),
             "precombat": PreCombatState(self),
             "combat": CombatState(self),
-            "event": EventState(self)
+            "event": EventState(self),
+            "preview": PreviewState(self)
         }
         self.current_state = self.states["explore"]
         self.prevstate = None
         self.selected_item = None
         self.current_enemy = None
+        self.current_object = None
         self.combat = None
         self.current_event = None 
         self.visited_locations = set() 
-        self.generator = WorldGenerator(LOCATION_TEMPLATES)
         self.world = WorldState()
         self.log = []
         self._cached_log_lines = []
@@ -55,11 +57,12 @@ class Game:
         result = []
 
         location = self.player.location
-        result.append(simple_wrap_in_gamemessage(location.enter_message, bold=True))
+        result.extend(self.describe_location())
 
         return result
     
     
+    # ПЕРЕДЕЛАТЬ ПОД COMMAND PATTERN
     def process_input(self, text):
 
         text = text.strip().lower()
@@ -76,6 +79,8 @@ class Game:
             return self.handle_inventory(text)
         elif self.state == GameState.EQUIPMENT:
             return self.handle_equipment(text)
+        elif self.state == GameState.PREVIEW:
+            return self.handle_preview(text)
         elif self.state == GameState.GAME_OVER:
             return "Игра окончена. Вы погибли."
 
@@ -100,16 +105,9 @@ class Game:
         self.current_state.on_enter()
     
 
-    def pick_event(self, event_factories):
-        factories = []
-        weights = []
-
-        for factory, weight in event_factories:
-            factories.append(factory)
-            weights.append(weight)
-
-        chosen = choices(factories, weights)[0]
-        return chosen.create(self.build_context())
+    def pick_event(self, event_factory):
+      
+        return event_factory.create(self.build_context())
 
 
 
@@ -197,7 +195,7 @@ class Game:
         location = self.player.location
 
         # перемещение между локациями
-        if text in location.next_locations:
+        if text in location.exits:
             move_action = Move()
             return move_action.execute(self.player, text, self.build_context())
         
@@ -213,10 +211,25 @@ class Game:
             self.change_state("equipment")
             return result
         
-        elif ((text == "обыскать") 
-            and ("обыскать" in location.actions) 
-            and (not location.search_data["searched"])):
-            result.append(location.actions["обыскать"].execute(self.player, None, self.build_context()))
+        # ПЕРЕДЕЛАТЬ 
+        elif ((text == "обыскать")
+            and (not location.search_data["is_searched"])):
+            result.append(Search().execute(self.player, None, self.build_context()))
+
+            return result
+        
+        elif text in [loc_obj.uid for loc_obj in location.objects]:
+
+            for obj in location.objects:
+                if obj.uid == text:
+                    self.current_object = obj
+                    break
+                
+            if not self.current_object:
+                return simple_wrap_in_gamemessage("ОШИБКА: Объект не найден.")
+            
+            self.change_state("preview")
+            result.append(simple_wrap_in_gamemessage(self.current_object.description))
 
             return result
         
@@ -228,20 +241,24 @@ class Game:
 
         self.current_event = None
         self.world.danger_level += 1
-
-        self.generator.last_location.append(location.key)
+        self.world.depth += 1
 
         if location not in self.visited_locations:
             self.visited_locations.add(location)
        
-        event = self.pick_event(location.events_pool)
-        self.current_event = event
-        self.change_state("explore")
+        if location.events:
+            event = self.pick_event(location.events)
+            self.current_event = event
+            location.events = None
+            self.change_state("explore")
 
-        result.append(simple_wrap_in_gamemessage(location.enter_message, bold=True, char_delay=FAST_TEXT))
-        result.extend(self.handle_event(None))
+        result.extend(self.describe_location())
+
+        if self.current_event:
+            result.extend(self.handle_event(None))
 
         return result
+
     
 
     def move(self, direction):
@@ -252,7 +269,7 @@ class Game:
 
         self.change_state("explore")
         
-        next_loc = loc.resolve_exit(direction, self.generator)
+        next_loc = loc.resolve_exit(direction, self.world)
 
         self.player.location = next_loc
 
@@ -287,6 +304,39 @@ class Game:
         
         else:
             return "Неизвестное действие"
+        
+
+
+    def handle_preview(self, text):
+        result = []
+
+        if text == "назад":
+            self.change_state("explore")
+            self.current_object = None
+            result.append(simple_wrap_in_gamemessage("Вы вернулись на исходную.", color=SYSTEM))
+
+            return result
+
+        action_result = self.current_object.interact(text, self.build_context())
+
+        if action_result:
+            self.current_object.used_once = True
+
+        if isinstance(action_result, dict):
+
+            if action_result["type"] == "message":
+                result.append(simple_wrap_in_gamemessage(action_result["text"], color=SYSTEM))
+            
+        else:
+            
+            result.append(action_result)
+
+        if self.current_object.isdisposable:
+            self.change_state("explore")
+         
+        return result
+
+
         
 
     def handle_inventory(self, text):
@@ -377,32 +427,17 @@ class Game:
             
             return result
         
-        
-    """
-    def get_available_actions(self):
-        location = self.player.location
-        actions = []
-
-        actions.append("осмотреться") 
-        actions.append("инвентарь")
-        actions.append("экипировка")
-
-        if "обыскать" in location.actions and not location.search_data["searched"]:
-            actions.append("обыскать")
-
-        if location.next_locations:
-            moves = ", ".join(location.next_locations.keys()) # собираем список из соседних локаций
-            actions.append(f"перейти: {moves}")
-
-        return simple_wrap_in_gamemessage("Доступные действия:\n" + "\n".join(actions))
-    """
+    
     
     def describe_location(self):
         result = []
 
         location = self.player.location
 
-        result.append(simple_wrap_in_gamemessage(location.desk, bold=True, char_delay=FAST_TEXT))
+        result.append(simple_wrap_in_gamemessage(location.description, bold=True, char_delay=FAST_TEXT))
+
+        for obj in location.objects:
+            result.append(simple_wrap_in_gamemessage(obj.message, delay=200))
 
         return result
     

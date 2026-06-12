@@ -33,6 +33,7 @@ class State(ABC):
         elif not self.game.typewriter.finished:
             if event.type == pygame.MOUSEBUTTONDOWN or event.type == pygame.KEYDOWN:
                 self.game.typewriter.part_skip()
+
             return
         
         # ОБРАБОТКА НАЖАТЫХ ХОТКЕЕВ
@@ -43,6 +44,10 @@ class State(ABC):
             for button in self.buttons:
                 if button.clicked(event.pos):
 
+                    if button.turn_off:
+                        return
+
+                    self.game.typewriter.skip_all()
                     messages = self.game.process_input(button.command)
 
                     self.add_log(messages)
@@ -92,6 +97,11 @@ class State(ABC):
 
             if button.hotkey == event.key:
 
+                if button.turn_off:
+                    return
+
+                self.game.typewriter.skip_all()
+
                 messages = self.game.process_input(button.command)
 
                 self.add_log(messages)
@@ -127,7 +137,18 @@ class ExploreState(State):
     def __init__(self, game):
         super().__init__(game)
         self.location_buttons = []
+        self.object_buttons = []
         self.player = game.player
+
+        from GUI import LOCATIONS_RECT
+        self.loc_x = LOCATIONS_RECT.x
+        self.loc_y = LOCATIONS_RECT.y
+
+        from GUI import OBJECTS_RECT
+        self.obj_x = OBJECTS_RECT.x
+        self.obj_y = OBJECTS_RECT.y
+
+
 
 
     def handle_event(self, event):
@@ -144,7 +165,9 @@ class ExploreState(State):
     def update(self, screen):
         self.buttons = self.get_buttons()
         self.location_buttons = self.get_locations_buttons()
+        self.object_buttons = self.get_object_buttons()
         self.buttons.extend(self.location_buttons)
+        self.buttons.extend(self.object_buttons)
 
         super().update(screen)
 
@@ -159,7 +182,12 @@ class ExploreState(State):
 
         draw_buttons(self.buttons, screen, font, pressed_keys)
 
-        draw_next_locations(screen, self.location_buttons, font)
+        draw_next_locations(screen, self.location_buttons)
+
+        if self.object_buttons:
+            draw_objects(screen)
+
+        #draw_location_debug_info(screen, self.player.location, font, small_font, 25, 560)
 
         draw_messages(screen, self.game, font, self.game.scroll_offset)
 
@@ -170,13 +198,10 @@ class ExploreState(State):
 
         buttons.append(Button("Осмотреться", "осмотреться", 50, 500, hotkey=pygame.K_SPACE))
 
-        # КОСТЫЛЬ. В БУДУЩЕМ СДЕЛАТЬ РЕГЕСТРАЦИЮ КЛИКА ВНУТРИ BUTTON
-        if ("обыскать" in self.player.location.actions):
+        if self.player.location.search_data["searchable"]:
 
-            search_button = Button("Обыскать", "обыскать", 50, 540, hotkey=pygame.K_s, diposable=True)
-
-            if self.player.location.search_data["searched"]:
-                search_button.clicked_once = True
+            search_button = Button("Обыскать", "обыскать", 50, 540, hotkey=pygame.K_s)
+            search_button.turn_off = self.player.location.search_data["is_searched"]
 
             buttons.append(search_button),
     
@@ -192,23 +217,43 @@ class ExploreState(State):
     def get_locations_buttons(self):
         buttons = []
 
-        from GUI import LOCATIONS_RECT
-
-        x = LOCATIONS_RECT.x
-        y = LOCATIONS_RECT.y
-
         add = 0
-        for i, name in enumerate(self.player.location.next_locations):
+        for i, name in enumerate(self.player.location.exits):
             buttons.append(Button(text=name, 
                                   command=name, 
-                                  x=x+155, 
-                                  y=y+add, 
+                                  x=self.loc_x+155, 
+                                  y=self.loc_y+add, 
                                   width=170, 
                                   height=30, 
                                   hotkey=pygame.K_1 + i,
-                                  center=False))
+                                  center=False,
+                                  ))
             add += 45
     
+        return buttons
+
+
+    def get_object_buttons(self):
+        interactable_objects = [loc_obj for loc_obj in self.player.location.objects if loc_obj.isinteractable]
+
+        if not interactable_objects:
+            return []
+
+        buttons = []
+
+        add = 15
+        for i, obj in enumerate(interactable_objects):
+            buttons.append(Button(text=obj.title, 
+                                  command=obj.uid, 
+                                  x=self.obj_x+35, 
+                                  y=self.obj_y+add, 
+                                  width=170, 
+                                  height=30, 
+                                  hotkey=getattr(pygame, ["K_z", "K_x", "K_c"][i]),
+                                  center=False,
+                                  turn_off=not obj.can_interact))
+            add += 45
+
         return buttons
     
 
@@ -598,9 +643,57 @@ class EventState(State):
         
         buttons = []
 
-        for i,choice_text in enumerate(self.game.current_event.choices):
+        for i, choice_text in enumerate(self.game.current_event.choices):
             buttons.append(Button(choice_text, choice_text, 50, 500 + len(buttons) * 40, hotkey=pygame.K_1 + i))
 
         return buttons
         
 
+
+    
+class PreviewState(State):
+
+    def __init__(self, game):
+        super().__init__(game)
+        self.player = game.player
+
+    
+    def handle_event(self, event):
+        super().handle_event(event)
+        
+        log = self.game.log
+
+        if event.type == pygame.MOUSEWHEEL: 
+            self.game.scroll_offset -= event.y
+            self.game.scroll_offset = clamp_scroll_offset(log, self.game.scroll_offset)
+
+
+    def update(self, screen):
+        self.buttons = self.get_buttons()
+
+        super().update(screen)
+
+
+    def draw(self, screen):
+
+        pressed_keys = pygame.key.get_pressed()
+
+        draw_window(screen)
+
+        draw_info_panel(screen, self.player, font, small_font, 725, 50)
+
+        draw_buttons(self.buttons, screen, font, pressed_keys)
+
+        draw_messages(screen, self.game, font, self.game.scroll_offset)
+
+
+    def get_buttons(self):
+        
+        buttons = []
+
+        for i, action_key in enumerate(self.game.current_object.action_handler.keys()):
+            buttons.append(Button(action_key.capitalize(), action_key, 50, 500 + len(buttons) * 40, hotkey=pygame.K_1 + i))
+
+        buttons.append(Button("Назад", "назад", 50, 500 + len(buttons) * 40, hotkey=pygame.K_ESCAPE))
+
+        return buttons
