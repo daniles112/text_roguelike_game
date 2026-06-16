@@ -1,6 +1,8 @@
 from loot import *
 from events import *
-from item_collections import ITEM_COLLEСTIONS
+from item_collections import ITEM_COLLECTIONS
+from loot import ITEMS_POOL
+from utils import search_with_damage
 from random import choices, choice, randint, sample
 from dataclasses import dataclass
 from typing import Optional, Any
@@ -106,6 +108,7 @@ class LocationType:
                  event_pool=None,
                  enemy_pool=None,
                  loot_pool=None,
+                 event_chance = 100,
                  is_searchable=False,
                  exit_templates: dict = None
                  ):
@@ -121,6 +124,8 @@ class LocationType:
         self.event_pool = event_pool or {}
         self.loot_pool = loot_pool or {}
         self.enemy_pool = enemy_pool or {}
+
+        self.event_chance = event_chance
 
         self.is_searchable = is_searchable
 
@@ -204,9 +209,6 @@ def generate_location(state, parent=None, forced_interior=False, preferred_locat
 
     state.depth += 1
 
-    state.try_change_district()
-    state.try_change_biome()
-
     district = state.current_district
     biome = BIOMES[state.current_biome]
 
@@ -273,6 +275,9 @@ def generate_location(state, parent=None, forced_interior=False, preferred_locat
             exit_type="building_exit"
         )
 
+    state.try_change_district(location)
+    state.try_change_biome(location)
+
     return location
 
 
@@ -304,6 +309,9 @@ def generate_objects(location_type, biome):
 
 def generate_events(location_type, biome):
 
+    if location_type.event_chance > randint(0, 100):
+        return None
+
     candidates = list(location_type.event_pool.items())
     candidates.extend(list(biome.event_pool.items()))
 
@@ -333,16 +341,16 @@ def choose_enemy_pool(location_type, biome):
 
 
 
-
+# ПЕРЕДЕЛАТЬ !!!
 def choose_loot_pool(location_type, biome):
 
     if location_type.loot_pool:
-        location_loot_pool = list(location_type.loot_pool.items())
+        location_loot_pool = location_type.loot_pool
     else:
         location_loot_pool = "default"
 
     if biome.loot_pool:
-        biome_loot_pool = list(biome.loot_pool.items())
+        biome_loot_pool = biome.loot_pool
     else:
         biome_loot_pool = location_loot_pool
 
@@ -363,13 +371,19 @@ class WorldState:
         self.visited_locations = set()
 
 
-    def try_change_district(self):
+    def try_change_district(self, location):
+        if location.is_interior:
+            return
+
         if self.depth % 5 == 0:
             possible_districts, weights = zip(*DISTRICT_TRANSITIONS[self.current_district])
             self.current_district = choices(possible_districts, weights)[0]
 
 
-    def try_change_biome(self):
+    def try_change_biome(self, location):
+        if location.is_interior:
+            return
+
         self.biome_steps_counter += 1
 
         if self.biome_steps_counter > 3:
@@ -464,22 +478,100 @@ LOCATION_TYPES = {
                 ]
             },
         object_pool={
-            "berry_bush": 3,
-            "fallen_tree": 7
+            "berry_bush": 11,
+            "fallen_tree": 11,
+            "strange_mushroom": 3,
+            "dense_bush": 11,
+            "old_tree_stump": 2,
+            "twisted_trees": 5,
+            "abandoned_campsite": 5,
+            "giant_roots": 3,
+            "faded_sign": 6,
+            "hidden_cache": 2,
         },
         event_pool={
-            "fight": 2,
-            "crow_sound": 4,
-            "leaf_noise": 6
+            "fight": 4,
+            "crow_sound": 10,
+            "leaf_noise": 10,
+            "distant_howl": 10,
+            "sun_piercing": 7,
+            "abandoned_backpack": 5,
+            "hidden_cache": 2,
+            "tree_fall": 1,
+            "strange_symbol": 2
         },
+        event_chance=50,
         exit_templates={
         "outdoor": [                    
             {"dir": "вперед", "weight": 100, "target_type": "normal", "desc": "Продолжить путь"},
-            {"dir": "свернуть налево",  "weight": 60,  "target_type": "forest", "desc": "Пойти налево"},
-            {"dir": "свернуть направо",  "weight": 60,  "target_type": "road", "desc": "Пойти направо"},
-            ],
-        }
+            {"dir": "свернуть налево",  "weight": 60,  "target_type": "forest_depths", "desc": "Пойти налево"},
+            {"dir": "свернуть направо",  "weight": 60,  "target_type": "forest_road", "desc": "Пойти направо"},
+            ]
+        },
+        loot_pool="forest_hidden"
         
+    ),
+
+    "forest_depths": LocationType(
+        key="forest_depths",
+        name="Лес",
+        descriptions=[
+            "Вы углубляетесь в лес. Деревья здесь стоят плотно, "
+            "почти не пропуская солнечный свет. Под ногами — толстый слой прелой листвы и мха.",
+            
+            "Лес вокруг становится всё гуще и темнее. Высокие кроны полностью закрывают небо. "
+            "Здесь царит полумрак даже в солнечный день.",
+            
+            "Вы находитесь в глубине леса. Воздух влажный и тяжёлый. "
+            "Тишина прерывается только редкими звуками неизвестного происхождения.",
+            
+            "Гигантские старые деревья возвышаются вокруг вас. "
+            "Их стволы покрыты толстым слоем мха, а корни переплетаются в сложный лабиринт на поверхности.",
+            
+            "Лес здесь выглядит первозданным и недружелюбным. "
+            "Свет едва пробивается сквозь плотный полог листвы, создавая причудливые тени."
+        ],
+        biome_descriptions={
+            "overgrown": [
+                "Вы пробираетесь сквозь по-настоящему дикий, заросший лес. "
+                "Гигантские деревья обвиты толстыми чёрно-зелёными лианами, "
+                "а земля покрыта ковром из папоротников и странных растений.",
+                
+                "Вы проникли в глубь заросшего леса. Деревья здесь достигают невероятной высоты, "
+                "их стволы полностью скрыты под слоем мха и толстых лиан. Свет почти не доходит до земли.",
+                
+                "Вы оказались в сердце заросшей чащи. Растительность здесь агрессивна — она оплетает всё вокруг.",
+            ]
+        },
+        object_pool={
+            "berry_bush": 10,
+            "fallen_tree": 10,
+            "strange_mushroom": 5,
+            "dense_bush": 7,
+            "old_tree_stump": 4,
+            "ancient_oak": 7,
+            "mossy_rocks": 5,
+            "twisted_trees": 4,
+            "abandoned_campsite": 3,
+            "giant_roots": 3,
+        },
+        event_pool={
+            "fight": 25,
+            "crow_sound": 15,
+            "leaf_noise": 15,
+            "distant_howl": 15,
+            "sun_piercing": 10,
+            "hidden_cache": 3,
+            "tree_fall": 2,
+            "strange_symbol": 5
+        },
+        exit_templates={
+            "outdoor": [
+                {"dir": "вперед", "weight": 100, "target_type": "forest_depths", "desc": "Продолжить углубляться в лес"},
+                {"dir": "поискать выход", "weight": 20, "target_type": "normal", "desc": "Выйти из леса"},
+            ]
+        },
+        loot_pool="forest_hidden"
     ),
 
     "forest_road": LocationType(
@@ -521,11 +613,12 @@ LOCATION_TYPES = {
                 "словно массивные, заросшие небоскребы."
             ]
         },
-        object_pool={},
+        object_pool={"rusted_car": 1,
+                     "faded_sign": 25},
         event_pool={
-            "fight": 2,
-            "leaf_noise": 3,
-            "crow_sound": 4
+            "fight": 1,
+            "leaf_noise": 7,
+            "crow_sound": 7,
         }
     ),
 
@@ -536,24 +629,21 @@ LOCATION_TYPES = {
             "Вы стоите перед типичным одноэтажным домом пригорода. Крыша провалилась "
             "в одном месте, а окна зияют чёрными провалами. Дверь висит на одной петле.",
     
-            "Заброшенный двухэтажный коттедж с обвалившимся крыльцом. На стене всё ещё висит"
+            "Перед вами заброшенный двухэтажный коттедж с обвалившимся крыльцом. На стене всё ещё висит"
             " покосившаяся табличка с номером дома. Вокруг разбросаны детские игрушки, потемневшие от времени.",
     
-            "Частный дом с остатками белого забора. Часть фасада обгорела, "
+            "Вы наткнулись частный дом с остатками белого забора. Часть фасада обгорела, "
             "будто здесь когда-то был небольшой пожар. Из разбитых окон торчат обрывки занавесок.",
     
             "Вы подходите к аккуратному когда-то домику. Сейчас он выглядит так, "
             "будто его бросили в спешке: дверь распахнута, во дворе стоит ржавый детский велосипед.",
     
-            "Одноэтажный дом с провалившейся крышей. Краска полностью слезла с его стен. "
+            "Вы замечаете одноэтажный дом с провалившейся крышей. Краска полностью слезла с его стен. "
             "На лужайке перед домом - высохшие остатки сада.",
-    
-            "Заброшенный дом за высоким, но уже покосившимся забором. "
-            "На крыльце лежит объеденный скелет собаки — видимо, она так и не дождалась хозяев."
             ],
         biome_descriptions={
             "overgrown": [
-                "Дом, который почти полностью поглощён растительностью. Толстые лианы оплетают стены, "
+                "Перед вами картина: дом, который почти полностью поглощён растительностью. Толстые лианы оплетают стены, "
                 "а через разбитые окна проросли целые кусты. "
                 "Крыша покрыта слоем мха и странными ярко-зелёными растениями.",
         
@@ -561,16 +651,16 @@ LOCATION_TYPES = {
                 "Гигантские папоротники и вьющиеся стебли полностью закрывают первый этаж. "
                 "Из окон второго этажа свисают тяжёлые плети лиан.",
         
-                "Когда-то белый дом теперь почти не отличим от зелёного холма. "
+                "Перед вами - когда-то белый дом, который теперь почти не отличим от зелёного холма. "
                 "Мутировавшая растительность проросла сквозь стены и крышу, разрывая кирпич и дерево.",
         
-                "Заброшенный особняк в пригороде. Деревья проросли прямо сквозь фундамент, "
+                "Вы пришли к заброшенному особняку в пригороде. Деревья проросли прямо сквозь фундамент, "
                 "а крыльцо превратилось в сплошной ковёр из мха и мелких цветущих растений.",
         
-                "Дом буквально разрывает изнутри странная, агрессивная флора. "
+                "Вы замечаете дом, который буквально разрывает изнутри странная, агрессивная флора. "
                 "Через трещины в стенах пробиваются толстые, мясистые стебли с яркими ягодами.",
         
-                "Полуразрушенный дом, увитый чёрно-зелёными лианами с шипами. "
+                "Вы наткнулись на полуразрушенный дом, увитый чёрно-зелёными лианами с шипами. "
                 "Некоторые лианы настолько толстые, что выглядят как небольшие деревья, выросшие сквозь постройку."
             ]
         },
@@ -619,7 +709,8 @@ LOCATION_TYPES = {
             "find_note": 5,
             "collapse": 2
         },
-        is_searchable=True
+        is_searchable=True,
+        loot_pool="room"
     ),
     
     "house_kitchen": LocationType(
@@ -646,7 +737,9 @@ LOCATION_TYPES = {
             "old_fridge": 4,
             "cabinets": 7,
             "canned_food": 8
-            }
+            },
+            is_searchable=True,
+            loot_pool="kitchen"
         ),
 
     "house_bedroom": LocationType(
@@ -673,7 +766,8 @@ LOCATION_TYPES = {
             "old_wardrobe": 6,
             "personal_items": 5
         },
-        is_searchable=True
+        is_searchable=True,
+        loot_pool="bedroom"
     ),
 
     "house_room": LocationType(
@@ -695,7 +789,8 @@ LOCATION_TYPES = {
                 {"dir": "назад",    "weight": 100, "target_type": "house_interior", "desc": "Вернуться в коридор"},
             ]
         },
-        is_searchable=True
+        is_searchable=True,
+        loot_pool="room"
     ),
 
     "basement": LocationType(
@@ -727,7 +822,8 @@ LOCATION_TYPES = {
             "creak_floor": 4,
             "find_note": 4
         },
-        is_searchable=True
+        is_searchable=True,
+        loot_pool="basement"
     ),
 
 
@@ -804,8 +900,8 @@ DISTRICT_LOCATION_TYPES = {
 
 DISTRICT_TRANSITIONS = {
     "forest": [
-        ("forest", 70),
-        ("suburb", 30)
+        ("forest", 55),
+        ("suburb", 45)
     ],
 
     "suburb": [
@@ -984,18 +1080,237 @@ OBJECTS = {
                                  message="Неподалеку расположился странный на вид кустарник.",
                                  description="Вы подходите к пышному кустарнику. " 
                                  "На его ветвях расположены ягоды неизвестного вам до этого вида.",
-                                 loot_table=ITEM_COLLEСTIONS["berry_bush"]
+                                 loot_table=ITEM_COLLECTIONS["berry_bush"]
     ),
 
-    "fallen_tree": LocationObjectTemplate(uid="fallen_tree",
-                                  title="Поваленное дерево",
-                                  message="Перед вами лежит огромное, поваленное дерево. "
-                                  "Его кора уже начала гнить.",
-                                  description=""
-                                 ),
+}
 
-    
-           }
+# ==================== ЛЕС ====================
+
+OBJECTS["fallen_tree"] = LocationObjectTemplate(
+    uid="fallen_tree",
+    title="Поваленное дерево",
+    description="Вы подходите к поваленному дереву. Его кора полностью покрылась мхом, а в некоторых местах " \
+    "выросли трутовики.",
+    message="Огромное поваленное дерево преграждает путь. Ствол покрыт мхом и грибами.",
+    isinteractable=True,
+    action_handler={
+        "обыскать": lambda ctx: get_loot(ITEM_COLLECTIONS["fallen_tree_loot"], ctx["player"]),
+    }
+)
+
+OBJECTS["strange_mushroom"] = LocationObjectTemplate(
+    uid="strange_mushroom",
+    title="Странные грибы",
+    description="Крупные, ярко-красные грибы с большими белыми пятнами. Шляпка вывернута наружу - на мухомор не похоже.",
+    message="Вы замечаете старый пень, на котором проросли странные грибы.",
+    isinteractable=True,
+    action_handler={
+        "собрать": lambda ctx: get_loot(ITEM_COLLECTIONS["strange_mushroom"], ctx["player"]),
+    }
+)
+
+OBJECTS["dense_bush"] = LocationObjectTemplate(
+    uid="dense_bush",
+    title="Густые заросли",
+    description="Вы подошли к кустарнику. На его ветках расположились острые колючки - лучше туда не лезть.",
+    message="Перед вами расположился очень густой кустарник. Через него почти не видно, что за ним находится.",
+    isinteractable=True,
+    action_handler={
+        "обыскать": lambda ctx: search_with_damage(ctx["player"], ITEM_COLLECTIONS["bush_loot"], chance=65)
+    }
+)
+
+
+OBJECTS["old_tree_stump"] = LocationObjectTemplate(
+    uid="old_tree_stump",
+    title="Старый пень",
+    description="Вы подходите к пню. В одной из его трещин, кажется, что-то есть.",
+    message="Неподалеку стоит одинокий, старый пень с глубокими трещинами.",
+    isinteractable=True,
+    action_handler={
+        "обыскать": lambda ctx: get_loot(ITEM_COLLECTIONS["jewelry"], ctx["player"], chance=30)
+    }
+)
+
+
+OBJECTS["hidden_cache"] = LocationObjectTemplate(
+    uid="hidden_cache",
+    title="Зарытый тайник",
+    description="Похоже, что это тайник.",
+    message="Под слоем опавших листьев и земли виднеется искусственно созданный холмик. "
+            "Кто-то явно пытался здесь что-то спрятать. Земля в этом месте немного рыхлее.",
+    isinteractable=True,
+    action_handler={
+        "раскопать": lambda ctx: get_loot(ITEM_COLLECTIONS["hidden_cache_loot"], ctx["player"])
+    },
+    action_requirements={
+        "раскопать": {"item": "shovel", "message": "Без лопаты не обойтись."}
+    }
+)
+
+OBJECTS["ancient_oak"] = LocationObjectTemplate(
+    uid="ancient_oak",
+    title="Древний дуб",
+    description="",
+    message="Неподалеку стоит огромный старый дуб, ствол которого в несколько обхватов. " \
+    "Его крона полностью закрывает небо.",
+    isinteractable=False
+)
+
+OBJECTS["mossy_rocks"] = LocationObjectTemplate(
+    uid="mossy_rocks",
+    title="Заросшие мхом валуны",
+    description="",
+    message="Вдалеке виднеются большие валуны, покрытые толстым слоем мха и лишайника.",
+    isinteractable=False
+)
+
+OBJECTS["twisted_trees"] = LocationObjectTemplate(
+    uid="twisted_trees",
+    title="Искривлённые деревья",
+    description="",
+    message="Оглянувшись, вы замечаете несколько искривленных и скрученных деревьев.",
+    isinteractable=False
+)
+
+OBJECTS["abandoned_campsite"] = LocationObjectTemplate(
+    uid="abandoned_campsite",
+    title="Заброшенная стоянка",
+    description="",
+    message="У одинокого дерева расположились остатки старого кострища, ржавый котелок и истлевшая палатка -"
+    "здесь очень давно кто-то побывал.",
+    isinteractable=False
+)
+
+OBJECTS["giant_roots"] = LocationObjectTemplate(
+    uid="giant_roots",
+    title="Гигантские корни",
+    description="",
+    message="Мощные корни деревьев вылезли на поверхность, образуя естественные арки и препятствия.",
+    isinteractable=False
+)
+
+OBJECTS["faded_sign"] = LocationObjectTemplate(
+    uid="faded_sign",
+    title="Выцветшая табличка",
+    description="",
+    message="Вы видите старую, покосившуюся табличку с почти стёртой надписью.",
+    isinteractable=False
+)
+
+# ==================== КУХНЯ ====================
+OBJECTS["kitchen_table"] = LocationObjectTemplate(
+    uid="kitchen_table",
+    title="Кухонный стол",
+    description="К стенке приставлен старый, деревянный стол. Он покрыт толстым слоем пыли.",
+    message="К стенке приставлен старый, деревянный стол. Он покрыт толстым слоем пыли.",
+)
+
+OBJECTS["old_fridge"] = LocationObjectTemplate(
+    uid="old_fridge",
+    title="Старый холодильник",
+    description="Вы подходите к холодильнику. От запаха тухлятины у вас наворачиваются слезы.",
+    message="В углу расположился ржавый холодильник с открытой дверцей. От него исходит неприятный запах.",
+    isinteractable=True,
+    action_handler={
+        "обыскать": lambda ctx: get_loot(ITEM_COLLECTIONS["fridge_loot"], ctx["player"], chance=50),
+        "закрыть": lambda ctx: {"type": "message", "text": "Вы закрыли дверцу."}
+    }
+)
+
+
+# ==================== СПАЛЬНЯ ====================
+OBJECTS["collapsed_bed"] = LocationObjectTemplate(
+    uid="collapsed_bed",
+    title="Обвалившаяся кровать",
+    description="Вы подходите к кровати.",
+    message="К окну приставлена деревянная одноместная кровать с провалившимся матрасом.",
+)
+
+OBJECTS["old_wardrobe"] = LocationObjectTemplate(
+    uid="old_wardrobe",
+    title="Старый шкаф",
+    description="Вы подходите к шкафу. Несмотря на размеры, кажется, внутри ничего не осталось.",
+    message="У стены стоит большой, платяной шкаф с разбитым зеркалом.",
+    isinteractable=True,
+    action_handler={
+        "обыскать": lambda ctx: get_loot(ITEM_COLLECTIONS["wardrobe_loot"], ctx["player"]),
+    }
+)
+
+# ==================== ПОДВАЛ ====================
+OBJECTS["old_boxes"] = LocationObjectTemplate(
+    uid="old_boxes",
+    title="Старые картонные коробки",
+    description="Вы приближаетесь к куче коробок. Картон полностью пропитался влагой.",
+    message="В углу стоит гора потрепанных картонных коробок.",
+    isinteractable=True,
+    action_handler={
+        "обыскать": lambda ctx: get_loot(ITEM_COLLECTIONS["basement_loot"], ctx["player"])
+    }
+)
+
+OBJECTS["tools"] = LocationObjectTemplate(
+    uid="tools",
+    title="Ящик с инструментами",
+    description="Металлический ящик с инструментами.",
+    message="На одной из полок металлического стеллажа виднеется небольшой красный ящичек.",
+    isinteractable=True,
+    action_handler={
+        "обыскать": lambda ctx: get_loot(ITEM_COLLECTIONS["tools_loot"], ctx["player"])
+    },
+    action_requirements={
+        "обыскать": {"item": "flashlight", "message": "В подвале слишком темно без фонарика."}
+    }
+)
+
+OBJECTS["rusted_car"] = LocationObjectTemplate(
+    uid="rusted_car",
+    title="Заброшенная машина",
+    description="Сильно проржавевший старый легковой автомобиль, местами заросший мхом. "
+                "Стёкла разбиты, капот приоткрыт, а кузов покрыт глубокими вмятинами.",
+    message="Неподалеку вы обнаруживаете заброшенный автомобиль.",
+    isinteractable=True,
+    action_handler={
+        "обыскать": lambda ctx: get_loot(ITEM_COLLECTIONS["car_loot"], ctx["player"]),
+        "открыть багажник": lambda ctx: get_loot(ITEM_COLLECTIONS["car_trunk_loot"], ctx["player"])
+    },
+    action_requirements={
+        "открыть багажник": {
+            "item": "crowbar",
+            "message": "Багажник сильно заклинило. Без лома не открыть."
+        }
+    }
+)
+
+OBJECTS["vending_machine"] = LocationObjectTemplate(
+    uid="vending_machine",
+    title="Торговый автомат",
+    description="Вокруг автомата лежит битое стекло от панели. Внутри - " \
+    "пустые упаковки от чипсов, батончиков и прочих закусок.",
+    message="Вы замечаете разбитый торговый автомат.",
+    isinteractable=True,
+    action_handler={
+        "обыскать": lambda ctx: get_loot(ITEM_COLLECTIONS["vending_loot"], ctx["player"]),
+    }
+)
+
+OBJECTS["overturned_trash"] = LocationObjectTemplate(
+    uid="overturned_trash",
+    title="Перевернутый мусорный контейнер",
+    description="От мусорного контейнера, как и ожидалось, несет помоями.",
+    message="Неподалеку расположился перевернутый мусорный контейнер.",
+    isinteractable=True,
+    action_handler={
+        "обыскать": lambda ctx: get_loot(ITEM_COLLECTIONS["garbage_loot"], ctx["player"], chance=50)
+    }
+)
+
+
+
+
+
 
 EVENTS = {
     "default": NothingEventFactory("ОШИБКА: Событие отсутствует или неправильно введен ключ"),
@@ -1015,27 +1330,34 @@ EVENTS = {
 
     "crow_sound": NothingEventFactory(
                     "Внимание привлекает "
-                    "гулкое карканье вороны где-то неподалеку.")
+                    "гулкое карканье вороны где-то неподалеку."),
+
+    "distant_howl": NothingEventFactory(
+        "Вдалеке раздаётся протяжный вой."
+    ),
+
+    "sun_piercing": NothingEventFactory(
+        "Сквозь густые кроны пробивается яркий луч солнца, освещая небольшой участок леса."
+    ),
+
+    "abandoned_backpack": LootEventFactory(
+        "Среди кустов лежит старый потрёпанный рюкзак. Похоже, его бросили в спешке."
+    ),
+
+    "hidden_cache": LootEventFactory(
+        "Вы замечаете подозрительно ровный холмик под листьями. Под ним — небольшой тайник."
+    ),
+
+    "tree_fall": NothingEventFactory(
+        "С громким треском рядом с вами падает огромное дерево. Вы чудом успеваете отскочить."
+    ),
+
+    "strange_symbol": NothingEventFactory(
+        "На коре большого дерева вырезан сложный символ. Он кажется свежим."
+    ),
         
 }
 
-
-
-
-start_loc = Location(
-    uid="loc_003",
-    name="Лесополоса",
-    district="forest",
-    location_type="forest_belt",
-    biome="normal",
-    description="Густая, засеянная хвойными видами деревьев, лесополоса. "
-    "Слева находится заброшенная трасса.",
-    exits=generate_exits("forest_belt", "normal", 1),
-    objects=[],
-    events=[],
-    enemy_pool=[],
-    loot_pool=[]
-)
 
 
 

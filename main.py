@@ -1,6 +1,6 @@
 from game import Game
 from player import Player
-from locations import start_loc
+from locations.generators import start_loc
 from items import ITEMS
 from GUI import *
 from time import sleep

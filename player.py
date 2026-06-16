@@ -19,6 +19,7 @@ class Player(Entity):
         self.in_fight = False
         self.skip_turn = False
 
+
     def act(self, action, target):
         action.execute(self, target)
 
@@ -39,17 +40,22 @@ class Player(Entity):
             return self.equipment.slots["weapon"]
         else:
             return None
-
-    """
-    def get_available_actions(self):
-        result = []
         
-        result.append(simple_wrap_in_gamemessage("Доступные действия:"))
-        actions = '\n'.join(self.available_actions.keys())
-        result.append(simple_wrap_in_gamemessage(actions))
+        
+    def has_item(self, item_key, count=1):
 
-        return result
-    """
+        if self.get_weapon().name == item_key:
+            return True
+
+        for slot in self.inventory.slots:
+            if slot.item and slot.item.name == item_key:
+                if slot.quantity < count:
+                    continue
+                else:
+                    return True
+        return False
+
+
 
     def take_turn(self, action_key, context):
 

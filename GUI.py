@@ -134,18 +134,21 @@ class Button:
 
         if (self.disposable and self.clicked_once) or self.turn_off:
             rendered = self._text_surface_done
-            text_rect = rendered.get_rect(center=self.rect.center)
 
             if self.center:
+                text_rect = rendered.get_rect(center=self.rect.center)
                 screen.blit(rendered, text_rect)
-            else:
-                screen.blit(rendered, (self.rect.x+10, self.rect.y))
+                cross_text(text_rect, screen)
 
-            pygame.draw.line(screen, DIM_GREEN,
-                             (text_rect.left-5, text_rect.center[1]+2),
-                             (text_rect.right+5, text_rect.center[1]+2),
-                             width=3)
-            return
+                return
+        
+            else:
+                text_rect = rendered.get_rect(center=(self.rect.centerx+10, self.rect.centery))
+                screen.blit(rendered, text_rect)
+                cross_text(text_rect, screen)
+
+                return
+
 
         hovered = self.rect.collidepoint(pygame.mouse.get_pos())
         hotkey_pressed = self.hotkey is not None and pressed_keys[self.hotkey]
@@ -790,14 +793,21 @@ def draw_item_description(screen, item, font, small_font, scroller: ScrollableAr
 def draw_item_details(screen, item, font, small_font):
     """Отрисовка подробной информации о предмете в правой панели"""
 
-    if not item:
-        return
-    
-    # Правая панель — характеристики выбранного предмета
     right_panel = pygame.Rect(680, 80, 280, 420)
     pygame.draw.rect(screen, PANEL, right_panel)
     pygame.draw.rect(screen, BORDER, right_panel, width=2)
 
+    if not item:
+        return
+    elif hasattr(item, "is_unknown"):
+
+        if item.is_unknown:
+            question_mark = font.render("?", False, TEXT)
+            screen.blit(question_mark, (right_panel.center[0], right_panel.center[1]))
+
+            return
+    
+    # Правая панель — характеристики выбранного предмета
 
     # Характеристики
     stat_y = right_panel.y + 10
@@ -922,6 +932,14 @@ def draw_location_debug_info(screen, location, font, small_font, x, y, width=650
 """
 
     
+
+def cross_text(text_rect, screen):
+
+    start_pos = (text_rect.left - 3, text_rect.centery + 1)
+    end_pos = (text_rect.right + 3, text_rect.centery + 1)
+
+    pygame.draw.line(screen, DIM_GREEN, start_pos, end_pos, width=3)
+
 
 
 def draw_buttons(buttons, screen, font, pressed_keys):

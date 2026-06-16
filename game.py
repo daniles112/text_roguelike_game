@@ -1,7 +1,7 @@
 
 from actions import Move, OpenInventory, UseItem, Run, Search
 from combat import CombatManager
-from locations import WorldState
+from locations.state import WorldState
 from random import choices
 from enum import Enum
 from states_handler import CombatState, PreCombatState, InventoryState, EquipmentState, ExploreState, EventState, PreviewState

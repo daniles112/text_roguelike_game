@@ -2,21 +2,105 @@ from items import ITEMS
 from random import choices
 from dataclasses import dataclass
 from typing import List
+from gamemessage import simple_wrap_in_gamemessage
+from colors import MISS
 from random import randint
 
 
 
 ITEMS_POOL = {
-    "default": {"old_can": 1},
-    "garbage": {"old_can": 1, "rusty_plate": 1, "metal_wire": 1},
-    "food": {"stew_can": 2, "sprats_can": 2, "milk_can": 1, "crumbs": 2},
-    "medical": {"small_medkit": 1},
-    "equip_low_tier": {"cloth_bandage": 3, "sharp_knife": 1},
-    "low_tier_foodshop": {"old_can": 7, "stew_can": 2, "sprats_can": 2, "milk_can": 1, "crumbs": 3},
-    "grassfield": {"dry_sorrel": 5, "wormwood_root": 3, "dry_fiber": 7},
-    "overgrown": {"sturdy_vine": 1}
-}
+    # Базовые / дефолтные пулы
+    "default": {"old_can": 1, "ragged_cloth": 1, "rusty_plate": 1},
 
+    "garbage": {
+        "old_can": 3, 
+        "rusty_plate": 3, 
+        "metal_wire": 2, 
+        "broken_alarm_clock": 2,
+        "ragged_cloth": 2
+    },
+
+    # Еда и расходники
+    "food": {
+        "stew_can": 3, 
+        "sprats_can": 3, 
+        "milk_can": 2, 
+        "crumbs": 3,
+        "pickled_cucumbers": 3,
+        "garlic_crackers": 3,
+        "pickled_mushrooms": 2,
+        "old_chocolate": 2,
+        "honey_jar": 1,
+        "wine_bottle": 1,
+        "dry_sorrel": 2,
+        "wormwood_root": 2,
+        "fleshy_fruit": 2,
+        "black_berry": 4
+    },
+
+    # Медицина и лечение
+    "medical": {
+        "small_medkit": 2,
+    },
+
+    # Локационные пулы
+    "kitchen": {
+        "kitchen_knife": 3,
+        "cleaver": 2,
+        "pickled_cucumbers": 4,
+        "garlic_crackers": 5,
+        "old_chocolate": 2,
+        "glass_jar": 5,
+        "gas_lighter": 1
+    },
+
+    "bedroom": {
+        "rusty_scissors": 3,
+        "ragged_cloth": 10,
+        "old_chocolate": 1,
+        "wine_bottle": 1,
+        "cloth_bandage": 3,
+        "broken_alarm_clock": 7,
+    },
+
+    "room": {
+        "rusted_machete": 2,
+        "spiked_bat": 1,
+        "wine_bottle": 3,
+        "broken_alarm_clock": 10,
+        "glass_jar": 7
+    },
+
+    "basement": {
+        "rusty_crowbar": 4,
+        "old_hammer": 3,
+        "pipe_wrench": 3,
+        "gas_can": 1,
+        "gas_lighter": 1,
+        "rusted_machete": 3,
+        "spiked_bat": 2
+    },
+
+    # Биомы / окружение
+    "grassfield": {
+        "dry_sorrel": 5, 
+        "wormwood_root": 4, 
+        "dry_fiber": 6,
+    },
+
+    "forest_hidden": {
+        "cloth_bandage": 7,
+        "small_medkit": 5,
+        "gas_lighter": 1,
+        "ragged_cloth": 3,
+        "old_chocolate": 1
+    },
+
+    "overgrown": {
+        "sturdy_vine": 4,
+    },
+
+}
 
 
 @dataclass
@@ -36,11 +120,14 @@ class LootTable:
 
 
 
-def get_loot(loot_table: LootTable, receiver):
+def get_loot(loot_table: LootTable, receiver, chance=100):
     """Выдаёт лут из таблицы"""
 
     if not loot_table or not loot_table.loot:
         return "ОШИБКА: Отсутствует LootTable или loot"
+    
+    if randint(0, 100) > chance:
+        return simple_wrap_in_gamemessage("Пусто.", color=MISS)
     
     items = loot_table.loot
     weights = [loot.weight for loot in items]
