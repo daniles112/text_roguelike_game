@@ -17,7 +17,8 @@ noise_surface = pygame.Surface((WIDTH, 4), pygame.SRCALPHA)
 overlay_surface = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
 
 
-class State(ABC):
+
+class Screen(ABC):
 
     def __init__(self, game):
         self.game = game
@@ -132,7 +133,7 @@ class State(ABC):
 
 
 
-class ExploreState(State):
+class ExploreScreen(Screen):
 
     def __init__(self, game):
         super().__init__(game)
@@ -260,7 +261,7 @@ class ExploreState(State):
 
 
 
-class CombatState(State):
+class CombatScreen(Screen):
 
     def __init__(self, game):
         super().__init__(game)
@@ -311,7 +312,7 @@ class CombatState(State):
 
 
 
-class PreCombatState(State):
+class PreCombatScreen(Screen):
 
     def __init__(self, game):
         super().__init__(game)
@@ -359,7 +360,7 @@ class PreCombatState(State):
 
 
 
-class InventoryState(State):
+class InventoryScreen(Screen):
     
     def __init__(self, game):
         super().__init__(game)
@@ -501,7 +502,7 @@ class InventoryState(State):
 
 
 
-class EquipmentState(State):
+class EquipmentScreen(Screen):
     
     def __init__(self, game):
         super().__init__(game)
@@ -603,7 +604,7 @@ class EquipmentState(State):
 
 
 
-class EventState(State):
+class EventScreen(Screen):
 
     def __init__(self, game):
         super().__init__(game)
@@ -651,7 +652,7 @@ class EventState(State):
 
 
     
-class PreviewState(State):
+class PreviewScreen(Screen):
 
     def __init__(self, game):
         super().__init__(game)

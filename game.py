@@ -4,11 +4,264 @@ from combat import CombatManager
 from locations.state import WorldState
 from random import choices
 from enum import Enum
-from states_handler import CombatState, PreCombatState, InventoryState, EquipmentState, ExploreState, EventState, PreviewState
+from states_handler import *
 from gamemessage import *
 from colors import *
 
 
+
+
+# ========================================== STATE ==============================================
+
+class ExploreState:
+
+    def __init__(self, game):
+        self.game = game
+        self.screen = ExploreScreen(game)
+
+    
+    def handle(self, text):
+        result = []
+
+        location = self.game.player.location
+        player = self.game.player
+
+        # перемещение между локациями
+        if text in location.exits:
+            move_action = Move()
+            return move_action.execute(player, text, self.game.build_context())
+        
+        if text == "осмотреться":
+            return describe_location(location)
+        
+        elif text == "инвентарь":
+            open_inventory_action = OpenInventory()
+            return open_inventory_action.execute(player, None, self.game.build_context())
+        
+        elif text == "экипировка":
+            self.game.prevstate = self.game.state
+            self.game.change_state("equipment")
+            return result
+        
+        # ПЕРЕДЕЛАТЬ 
+        elif ((text == "обыскать")
+            and (not location.search_data["is_searched"])):
+            result.append(Search().execute(player, None, self.game.build_context()))
+
+            return result
+        
+        elif text in [loc_obj.uid for loc_obj in location.objects]:
+
+            for obj in location.objects:
+                if obj.uid == text:
+                    self.game.current_object = obj
+                    break
+                
+            if not self.game.current_object:
+                return simple_wrap_in_gamemessage("ОШИБКА: Объект не найден.")
+            
+            self.game.change_state("preview")
+            result.append(simple_wrap_in_gamemessage(self.game.current_object.description))
+
+            return result
+        
+        return result
+
+
+
+
+class EventState:
+
+    def __init__(self, game):
+        self.game = game
+        self.screen = EventScreen(game)
+
+
+    def handle(self, text):
+
+        result = []
+
+        if not self.game.current_event:
+            self.game.change_state("explore")
+            return "Ошибка события."
+
+        def append_event_output(output):
+            if isinstance(output, list):
+                for item in output:
+                    append_event_output(item)
+                return
+            if isinstance(output, str):
+                result.append(simple_wrap_in_gamemessage(output))
+                return
+            result.append(output)
+
+        if text is None:
+            event_data = self.game.current_event.start(self.game.build_context())
+
+            if isinstance(event_data, dict):
+                event_text = event_data.get("text", "")
+                if isinstance(event_text, list):
+                    append_event_output(event_text)
+                else:
+                    result.append(simple_wrap_in_gamemessage(event_text, bold=True))
+
+                next_state = event_data.get("next_state")
+
+                if next_state:
+                    self.game.change_state(next_state)
+                    return result
+
+                event_handle_text = self.game.current_event.handle(text, self.game.build_context())
+                append_event_output(event_handle_text)
+                self.game.current_event = None
+                self.game.change_state("explore")
+
+                return result
+
+            else:
+                event_text = str(event_data)
+                result.append(simple_wrap_in_gamemessage(event_text, bold=True))
+                self.game.change_state("explore")
+
+                return result
+
+        event_handle_text = self.game.current_event.handle(text, self.game.build_context())
+        append_event_output(event_handle_text)
+
+        if isinstance(event_handle_text, str) and event_handle_text.lower().startswith("неизвест"):
+            followup = self.game.current_event.start(self.game.build_context())
+
+            if isinstance(followup, dict):
+                followup_text = followup.get("text", "")
+                if isinstance(followup_text, list):
+                    append_event_output(followup_text)
+                else:
+                    result.append(simple_wrap_in_gamemessage(followup_text))
+                return result
+            
+            result.append(simple_wrap_in_gamemessage(str(followup)))
+
+        self.game.current_event = None
+        self.game.change_state("explore")
+
+        return result
+    
+
+
+
+class CombatState:
+
+    def __init__(self, game):
+        self.game = game
+        self.screen = CombatScreen(game)
+
+
+    def handle(self, text):
+        return self.game.combat.handle_turn(text)
+    
+
+
+
+class PreCombatState:
+
+    def __init__(self, game):
+        self.game = game
+        self.screen = PreCombatScreen(game)
+
+
+    def handle(self, text):
+        if text == "ждать":
+            result = self.game.current_event.handle(text, self.game.build_context())
+
+            return result
+        
+        elif text == "бежать":
+            result = Run().execute(self.game.player, None, self.game.build_context())
+
+            return result
+        
+        else:
+            return "Неизвестное действие"
+        
+
+
+class InventoryState:
+
+    def __init__(self, game):
+        self.game = game
+        self.screen = InventoryScreen(game)
+
+
+    def handle(self, text):
+        result = []
+
+        if text == "назад":
+            self.game.change_state(self.game.prevstate.value)
+            self.game.prevstate = None
+            result.append(simple_wrap_in_gamemessage("Вы закрыли инвентарь.", color=SYSTEM))
+
+            return result
+
+
+
+
+class EquipmentState:
+
+    def __init__(self, game):
+        self.game = game
+        self.screen = EquipmentScreen(game)
+
+    def handle(self, text):
+        result = []
+
+        if text == "назад":
+            self.game.change_state("explore")
+            self.game.prevstate = None
+            result.append(simple_wrap_in_gamemessage("Вы перестали себя осматривать."))
+            
+            return result
+        
+
+
+
+class PreviewState:
+
+    def __init__(self, game):
+        self.game = game
+        self.screen = PreviewScreen(game)
+
+    def handle(self, text):
+        result = []
+
+        if text == "назад":
+            self.game.change_state("explore")
+            self.game.current_object = None
+            result.append(simple_wrap_in_gamemessage("Вы вернулись на исходную.", color=SYSTEM))
+
+            return result
+
+        action_result = self.game.current_object.interact(text, self.game.build_context())
+
+        if action_result:
+           self.game.current_object.used_once = True
+
+        if isinstance(action_result, dict):
+
+            if action_result["type"] == "message":
+                result.append(simple_wrap_in_gamemessage(action_result["text"], color=SYSTEM))
+            
+        else:
+            
+            result.append(action_result)
+
+        if self.game.current_object.isdisposable:
+            self.game.change_state("explore")
+         
+        return result
+
+
+
+# ====================================== GAME (ОСНОВНОЙ МЕХАНИЗМ) ===================================
 
 
 class GameState(Enum):
@@ -22,12 +275,12 @@ class GameState(Enum):
     GAME_OVER = "game_over"
 
 
-# основной класс-обработчик. принимает команду, производит действие и выводит результат
+
 class Game:
     def __init__(self, player):
         self.player = player
         self.state = GameState.EXPLORE 
-        self.states = {
+        self.states_handler = {
             "explore": ExploreState(self),
             "inventory": InventoryState(self),
             "equipment": EquipmentState(self),
@@ -36,7 +289,6 @@ class Game:
             "event": EventState(self),
             "preview": PreviewState(self)
         }
-        self.current_state = self.states["explore"]
         self.prevstate = None
         self.selected_item = None
         self.current_enemy = None
@@ -55,36 +307,10 @@ class Game:
 
     def start(self):
         result = []
-
-        location = self.player.location
-        result.extend(self.describe_location())
-
+        result.extend(describe_location(self.player.location))
         return result
     
-    
-    # ПЕРЕДЕЛАТЬ ПОД COMMAND PATTERN
-    def process_input(self, text):
 
-        text = text.strip().lower()
-    
-        if self.state == GameState.EXPLORE:
-            return self.handle_explore(text)
-        elif self.state == GameState.COMBAT:
-            return self.handle_combat(text)
-        elif self.state == GameState.PRECOMBAT:
-            return self.handle_precombat(text)
-        elif self.state == GameState.EVENT:
-            return self.handle_event(text)
-        elif self.state == GameState.INVENTORY:
-            return self.handle_inventory(text)
-        elif self.state == GameState.EQUIPMENT:
-            return self.handle_equipment(text)
-        elif self.state == GameState.PREVIEW:
-            return self.handle_preview(text)
-        elif self.state == GameState.GAME_OVER:
-            return "Игра окончена. Вы погибли."
-
-        
     def build_context(self):
         return {
             "player": self.player,
@@ -94,15 +320,23 @@ class Game:
         }
     
 
+
+    def process_input(self, text):
+        text = text.strip().lower()
+
+        result = self.states_handler[self.state.value].handle(text)
+        
+        return result
+
+
+    
     def change_state(self, state_name):
 
         #self.current_state.on_exit()
 
-        self.current_state = self.states[state_name]
-
         self.state = GameState(state_name)
 
-        self.current_state.on_enter()
+        self.states_handler[state_name].screen.on_enter()
     
 
     def pick_event(self, event_factory):
@@ -110,131 +344,8 @@ class Game:
         return event_factory.create(self.build_context())
 
 
-
-    def handle_event(self, text):
-        result = []
-
-        if not self.current_event:
-            self.change_state("explore")
-            return "Ошибка события."
-        
-        context = self.build_context()
-
-        def append_event_output(output):
-            if isinstance(output, list):
-                for item in output:
-                    append_event_output(item)
-                return
-            if isinstance(output, str):
-                result.append(simple_wrap_in_gamemessage(output))
-                return
-            result.append(output)
-
-        if text is None:
-            event_data = self.current_event.start(context)
-
-            if isinstance(event_data, dict):
-                event_text = event_data.get("text", "")
-                if isinstance(event_text, list):
-                    append_event_output(event_text)
-                else:
-                    result.append(simple_wrap_in_gamemessage(event_text, bold=True))
-
-                next_state = event_data.get("next_state")
-
-                if next_state:
-                    self.change_state(next_state)
-                    return result
-
-                event_handle_text = self.current_event.handle(text, context)
-                append_event_output(event_handle_text)
-                self.current_event = None
-                self.change_state("explore")
-
-                return result
-
-            else:
-                event_text = str(event_data)
-                result.append(simple_wrap_in_gamemessage(event_text, bold=True))
-                self.change_state("explore")
-
-                return result
-
-        event_handle_text = self.current_event.handle(text, context)
-        append_event_output(event_handle_text)
-
-        if isinstance(event_handle_text, str) and event_handle_text.lower().startswith("неизвест"):
-            followup = self.current_event.start(context)
-
-            if isinstance(followup, dict):
-                followup_text = followup.get("text", "")
-                if isinstance(followup_text, list):
-                    append_event_output(followup_text)
-                else:
-                    result.append(simple_wrap_in_gamemessage(followup_text))
-                return result
-            
-            result.append(simple_wrap_in_gamemessage(str(followup)))
-
-        self.current_event = None
-        self.change_state("explore")
-
-        return result
-  
-    
-        
-    def handle_combat(self, text):
-        return self.combat.handle_turn(text)
-    
     
 
-
-    def handle_explore(self, text):
-        result = []
-
-        location = self.player.location
-
-        # перемещение между локациями
-        if text in location.exits:
-            move_action = Move()
-            return move_action.execute(self.player, text, self.build_context())
-        
-        if text == "осмотреться":
-            return self.describe_location()
-        
-        elif text == "инвентарь":
-            open_inventory_action = OpenInventory()
-            return open_inventory_action.execute(self.player, None, self.build_context())
-        
-        elif text == "экипировка":
-            self.prevstate = self.state
-            self.change_state("equipment")
-            return result
-        
-        # ПЕРЕДЕЛАТЬ 
-        elif ((text == "обыскать")
-            and (not location.search_data["is_searched"])):
-            result.append(Search().execute(self.player, None, self.build_context()))
-
-            return result
-        
-        elif text in [loc_obj.uid for loc_obj in location.objects]:
-
-            for obj in location.objects:
-                if obj.uid == text:
-                    self.current_object = obj
-                    break
-                
-            if not self.current_object:
-                return simple_wrap_in_gamemessage("ОШИБКА: Объект не найден.")
-            
-            self.change_state("preview")
-            result.append(simple_wrap_in_gamemessage(self.current_object.description))
-
-            return result
-        
-        return result
-    
     
     def enter_location(self, location):
         result = []
@@ -252,10 +363,10 @@ class Game:
             location.events = None
             self.change_state("explore")
 
-        result.extend(self.describe_location())
+        result.extend(describe_location(location))
 
         if self.current_event:
-            result.extend(self.handle_event(None))
+            result.extend(self.states_handler["event"].handle(None))
 
         return result
 
@@ -291,64 +402,7 @@ class Game:
     
 
 
-    def handle_precombat(self, text):
-        if text == "ждать":
-            result = self.current_event.handle(text, self.build_context())
 
-            return result
-        
-        elif text == "бежать":
-            result = Run().execute(self.player, None, self.build_context())
-
-            return result
-        
-        else:
-            return "Неизвестное действие"
-        
-
-
-    def handle_preview(self, text):
-        result = []
-
-        if text == "назад":
-            self.change_state("explore")
-            self.current_object = None
-            result.append(simple_wrap_in_gamemessage("Вы вернулись на исходную.", color=SYSTEM))
-
-            return result
-
-        action_result = self.current_object.interact(text, self.build_context())
-
-        if action_result:
-            self.current_object.used_once = True
-
-        if isinstance(action_result, dict):
-
-            if action_result["type"] == "message":
-                result.append(simple_wrap_in_gamemessage(action_result["text"], color=SYSTEM))
-            
-        else:
-            
-            result.append(action_result)
-
-        if self.current_object.isdisposable:
-            self.change_state("explore")
-         
-        return result
-
-
-        
-
-    def handle_inventory(self, text):
-        result = []
-
-        if text == "назад":
-            self.change_state(self.prevstate.value)
-            self.prevstate = None
-            result.append(simple_wrap_in_gamemessage("Вы закрыли инвентарь.", color=SYSTEM))
-
-            return result
-        
 
     def open_inventory(self):
         self.prevstate = self.state
@@ -417,30 +471,6 @@ class Game:
 
 
 
-    def handle_equipment(self, text):
-        result = []
-
-        if text == "назад":
-            self.change_state("explore")
-            self.prevstate = None
-            result.append(simple_wrap_in_gamemessage("Вы перестали себя осматривать."))
-            
-            return result
-        
-    
-    
-    def describe_location(self):
-        result = []
-
-        location = self.player.location
-
-        result.append(simple_wrap_in_gamemessage(location.description, bold=True, char_delay=FAST_TEXT))
-
-        for obj in location.objects:
-            result.append(simple_wrap_in_gamemessage(obj.message, delay=200))
-
-        return result
-    
 
     def enter_combat(self, enemy):
 
@@ -460,3 +490,18 @@ class Game:
 
         return self.combat.start()
     
+
+# ====================================== HELPER METHODS =========================================
+
+def describe_location(location):
+        result = []
+
+        result.append(simple_wrap_in_gamemessage(location.description, bold=True, char_delay=FAST_TEXT))
+
+        for obj in location.objects:
+            result.append(simple_wrap_in_gamemessage(obj.message, delay=200))
+
+        return result
+
+
+

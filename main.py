@@ -67,12 +67,16 @@ for msg in normalized_messages:
 
 while game.running:
 
+    current_state = game.state
+    current_handler = game.states_handler[current_state.value]
+    current_screen = current_handler.screen
+
     for event in pygame.event.get():
-        game.current_state.handle_event(event)
+        current_screen.handle_event(event)
 
-    game.current_state.draw(screen)
+    current_screen.draw(screen)
 
-    game.current_state.update(screen)
+    current_screen.update(screen)
 
     game.typewriter.update()
 
