@@ -1,8 +1,9 @@
 from effects import EffectApply, PoisonEffect, BleedEffect, CorrosionEffect, RegenEffect, EFFECT_NAMES
-#from UI import RARITY_COLORS, Colors, color_text, visible_length, wrap_text
 from random import randint
 from gamemessage import *
 from colors import *
+
+
 
 
 class Item:

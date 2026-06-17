@@ -246,12 +246,10 @@ class PreviewState:
            self.game.current_object.used_once = True
 
         if isinstance(action_result, dict):
-
             if action_result["type"] == "message":
                 result.append(simple_wrap_in_gamemessage(action_result["text"], color=SYSTEM))
             
         else:
-            
             result.append(action_result)
 
         if self.game.current_object.isdisposable:

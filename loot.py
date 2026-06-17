@@ -151,12 +151,8 @@ def get_loot(loot_table: LootTable, receiver, chance=100):
     result = []
 
     for item_key, quantity in chosen_loot.items():
-        item_obj = ITEMS.get(item_key)
 
-        if item_obj is None:
-            result.append(f"ОШИБКА: предмет {item_key} не найден.")
-
-        result.append(receiver.inventory.add_item(item_obj, quantity))
+        result.append(receiver.inventory.add_item(item_key, quantity))
 
     return result
 
@@ -178,9 +174,8 @@ def get_random_loot(item_pool, context):
     weights = list(pool.values())
 
     chosen_key = choices(items, weights, k=1)[0]
-    item = ITEMS[chosen_key]
 
-    result = context["player"].inventory.add_item(item)
+    result = context["player"].inventory.add_item(chosen_key)
 
     return result
 
@@ -196,8 +191,6 @@ def choose_random_item(weighted_items: list, context):
 
     choised_item_key = choices(items, weights)[0]
 
-    item = ITEMS[choised_item_key]
-
-    result = context["player"].inventory.add_item(item)
+    result = context["player"].inventory.add_item(choised_item_key)
 
     return result

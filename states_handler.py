@@ -692,6 +692,9 @@ class PreviewScreen(Screen):
         
         buttons = []
 
+        if not self.game.current_object:
+            return []
+
         for i, action_key in enumerate(self.game.current_object.action_handler.keys()):
             buttons.append(Button(action_key.capitalize(), action_key, 50, 500 + len(buttons) * 40, hotkey=pygame.K_1 + i))
 

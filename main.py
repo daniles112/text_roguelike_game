@@ -1,8 +1,8 @@
 from game import Game
 from player import Player
 from locations.generators import start_loc
-from items import ITEMS
 from GUI import *
+from items.registry import ITEMS
 from time import sleep
 import pygame
 from states_handler import *
@@ -21,16 +21,14 @@ start_location = start_loc
 character = Player("Дил", location=start_location)
 inventory = character.inventory
 
-inventory.add_item(ITEMS["small_medkit"], 3)
-inventory.add_item(ITEMS["fleshy_fruit"], 3)
-inventory.add_item(ITEMS["dry_fiber"], 3)
-inventory.add_item(ITEMS["poisoned_knife"])
-inventory.add_item(ITEMS["milk_can"])
-inventory.add_item(ITEMS["dry_sorrel"])
+inventory.add_item("small_medkit", 3)
 
-character.equipment.equip(ITEMS["survivor_clothing"], character)
-character.equipment.equip(ITEMS["sharp_knife"], character)
-character.equipment.equip(ITEMS["test_weapon"], character)
+start_weapon = ITEMS.get("test_weapon").create()
+start_wear = ITEMS.get("survivor_clothing").create()
+
+character.equipment.equip(start_weapon, character)
+character.equipment.equip(start_wear, character)
+
 
 game = Game(character)
 

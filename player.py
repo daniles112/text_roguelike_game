@@ -2,7 +2,8 @@ from entities import Entity
 from actions import Attack, Defend, Run, OpenInventory, CombatAction
 from gamemessage import *
 from colors import *
-#from utils import wrap_text_in_frame
+from items.registry import ITEMS
+
 
 
 
@@ -97,33 +98,43 @@ class InventorySlot:
     
 
 class Inventory:
+
     def __init__(self, size=10):
         self.size = size
         self.slots = [InventorySlot(index=i) for i in range(size)]
 
     
-    def add_item(self, item, quantity=1):
+    def add_item(self, item_key, quantity=1):
         result = []
+
+        item_template = ITEMS.get(item_key)
+
+        if isinstance(item_template, str):
+            print(item_template)
+
+            return [simple_wrap_in_gamemessage(f"ОШИБКА: {item_template} не существует.")]
+        
+        item_obj = item_template.create()
         
         for slot in self.slots:
-            if slot.can_stack(item):
+            if slot.can_stack(item_obj):
                 slot.quantity += quantity
                 result.append(GameMessage(
                     RichText()
                     .add(f"Вы нашли:", color=LOOT)
-                    .add(f"{item} x{quantity}", color=calculate_item_color(item))
+                    .add(f"{item_obj} x{quantity}", color=calculate_item_color(item_obj))
                 ))
 
                 return result
             
         for slot in self.slots:
             if slot.is_empty:
-                slot.item = item
+                slot.item = item_obj
                 slot.quantity = quantity
                 result.append(GameMessage(
                     RichText()
                     .add(f"Вы нашли:", color=LOOT)
-                    .add(f"{item} x{quantity}", color=calculate_item_color(item)), char_delay=SLOW_TEXT
+                    .add(f"{item_obj} x{quantity}", color=calculate_item_color(item_obj)), char_delay=SLOW_TEXT
                 ))
 
                 return result
@@ -131,6 +142,14 @@ class Inventory:
         return [simple_wrap_in_gamemessage("Инвентарь полон. Освободите место, "
         "если хотите получать предметы.", color=SYSTEM)]
     
+
+    def return_item(self, item):
+
+        for slot in self.slots:
+            if slot.is_empty:
+                slot.item = item
+                return
+                
     
     def remove_item(self, item, all=False):
         result = []
@@ -166,26 +185,8 @@ class Inventory:
         
         return None
 
-    # ИСПОЛЬЗУЕТСЯ В КОНСОЛЬНОЙ ВЕРСИИ
-    """
-    def display(self, player):
-        result = []
 
-        result.append("───────────────────────")
-        result.append(f"  ЗДОРОВЬЕ: {player.print_hp()}")
-        result.append("───────────────────────")
 
-        for slot in self.slots:
-            if slot.is_empty:
-                result.append(wrap_text_in_frame(text="─── ПУСТО ───", color="black"))
-
-            else:
-                item = slot.item
-                result.append(item.wrap_in_frame(quantity=slot.quantity))
-
-        return simple_wrap_in_gamemessage("\n".join(result))
-    """
-    
 
 class Equipment:
     def __init__(self):
@@ -239,12 +240,8 @@ class Equipment:
         if not item:
             return simple_wrap_in_gamemessage(f"В слоте {slot} ничего не экипировано.")
         
-        add_result = player.inventory.add_item(item)
+        player.inventory.return_item(item)
 
-        # add_result теперь всегда список
-        if len(add_result) > 0 and "полон" in str(add_result[0]):
-            return simple_wrap_in_gamemessage("Инвентарь полон. Освободите место.", color=SYSTEM)
-        
         self.slots[slot] = None
 
         result.append(GameMessage(
@@ -254,33 +251,6 @@ class Equipment:
                 ))
 
         return result
-    
-
-    # ИСПОЛЬЗУЕТСЯ В КОНСОЛЬНОЙ ВЕРСИИ
-    """
-    def display(self, player):
-        result = []
-        slot_names = {
-            "weapon": "ОРУЖИЕ",
-            "body": "ОДЕЖДА",
-            "helmet": "ГОЛОВА"
-        }
-
-        for key, name in slot_names.items():
-            item = self.slots.get(key)
-            if item:
-                item = item.wrap_in_frame()
-            else:
-                item = wrap_text_in_frame(text="─── СВОБОДНО ───", lenght=20)
-            result.append(f"   {name}:\n{item}")
-       
-        result.append("   СТАТЫ: \n───────────────")
-        result.append(f"  • Урон: {player.get_damage()}")
-        result.append(f"  • Защита: {player.get_armor()}")
-
-        return simple_wrap_in_gamemessage("\n".join(result))
-
-    """
     
 # ВАЖНОЕ ЗАМЕЧЕНИЕ. Если сравнивать для идентичных объекта, результатом сравнения не всегда будет
 # True из-за того, что мы сравниваем ссылки на эти объекты, а ССЫЛКИ уже могут быть разными.

@@ -70,12 +70,7 @@ class Entity(ABC):
                f"\nБроня: {self.armor}"
                f"\nБазовый урон: {self.base_damage}")
     
-
-    """
-    def print_hp(self):
-        return color_text(f"[{self.hp}/{self.max_hp}]", health_color(self.hp, self.max_hp))
-    """
-
+    
 
     def get_damage(self):
         return self.base_damage
