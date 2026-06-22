@@ -437,6 +437,23 @@ class InAction(CombatAction):
 
 
 
+class Swing(CombatAction):
+    def __init__(self):
+        super().__init__(action_name="Замах")
+
+    def prepare(self, intent, context):
+        actor = intent.actor
+        return GameMessage(
+                RichText()
+                .add(actor.name)
+                .add("замахивается."), char_delay=FAST_TEXT, delay=100
+                )
+
+    def resolve(self, intent, context):
+        return []
+
+
+
 class EnemyAttack(CombatAction):
     def __init__(self):
         super().__init__(action_name="Атака")

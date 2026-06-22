@@ -2,9 +2,10 @@
 from actions import Move, OpenInventory, UseItem, Run, Search
 from combat import CombatManager
 from locations.state import WorldState
-from random import choices
+from player import Player
+from items.registry import ITEMS
 from enum import Enum
-from states_handler import *
+from screen_manager import ScreenManager
 from gamemessage import *
 from colors import *
 
@@ -17,7 +18,6 @@ class ExploreState:
 
     def __init__(self, game):
         self.game = game
-        self.screen = ExploreScreen(game)
 
     
     def handle(self, text):
@@ -74,7 +74,6 @@ class EventState:
 
     def __init__(self, game):
         self.game = game
-        self.screen = EventScreen(game)
 
 
     def handle(self, text):
@@ -153,7 +152,6 @@ class CombatState:
 
     def __init__(self, game):
         self.game = game
-        self.screen = CombatScreen(game)
 
 
     def handle(self, text):
@@ -166,7 +164,6 @@ class PreCombatState:
 
     def __init__(self, game):
         self.game = game
-        self.screen = PreCombatScreen(game)
 
 
     def handle(self, text):
@@ -189,7 +186,6 @@ class InventoryState:
 
     def __init__(self, game):
         self.game = game
-        self.screen = InventoryScreen(game)
 
 
     def handle(self, text):
@@ -209,7 +205,6 @@ class EquipmentState:
 
     def __init__(self, game):
         self.game = game
-        self.screen = EquipmentScreen(game)
 
     def handle(self, text):
         result = []
@@ -228,7 +223,6 @@ class PreviewState:
 
     def __init__(self, game):
         self.game = game
-        self.screen = PreviewScreen(game)
 
     def handle(self, text):
         result = []
@@ -287,6 +281,7 @@ class Game:
             "event": EventState(self),
             "preview": PreviewState(self)
         }
+        self.screen_manager = ScreenManager()
         self.prevstate = None
         self.selected_item = None
         self.current_enemy = None
@@ -301,13 +296,31 @@ class Game:
         self.typewriter = None
         self.scroll_offset = 0
         self.running = False
+        self.game_started = False
 
-
-    def start(self):
-        result = []
-        result.extend(describe_location(self.player.location))
-        return result
     
+
+    def start_new_game(self):
+
+        # ИНИЦИАЛИЗИРУЕМ НАЧАЛЬНЫЕ ОБЪЕКТЫ
+        inventory = self.player.inventory
+
+        inventory.add_item("small_medkit", 3)
+
+        start_weapon = ITEMS.get("test_weapon").create()
+        start_wear = ITEMS.get("survivor_clothing").create()
+
+        self.player.equipment.equip(start_weapon, self.player)
+        self.player.equipment.equip(start_wear, self.player)
+
+
+        # ВЫВОДИМ НАЧАЛЬНЫЕ СООБЩЕНИЯ
+        normalized_messages = describe_location(self.player.location)
+
+        for msg in normalized_messages:
+            self.typewriter.add(msg)
+    
+
 
     def build_context(self):
         return {
@@ -334,15 +347,15 @@ class Game:
 
         self.state = GameState(state_name)
 
-        self.states_handler[state_name].screen.on_enter()
+        self.screen_manager.set_screen(state_name)
     
+
 
     def pick_event(self, event_factory):
       
         return event_factory.create(self.build_context())
 
 
-    
 
     
     def enter_location(self, location):

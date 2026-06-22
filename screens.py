@@ -2,19 +2,8 @@ from abc import ABC
 from GUI import *
 import pygame
 from settings import HEIGHT, WIDTH
-from random import random, randint
-from math import sin
 
 
-#_______________ГРАФИКА___________________
-
-# ВЕРТИКАЛЬНЫЕ ПОЛОСЫ (OLD TERMINAL EFFECT)
-scanlines = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-for y in range(0, HEIGHT, 4):
-    pygame.draw.line(scanlines, (0,0,0, 150), (0,y), (WIDTH,y))
-
-noise_surface = pygame.Surface((WIDTH, 4), pygame.SRCALPHA)
-overlay_surface = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
 
 
 
@@ -55,35 +44,8 @@ class Screen(ABC):
 
 
     def update(self, screen):
-        time = pygame.time.get_ticks()/1000
+        draw_screen_effects(screen)
 
-        # РИСУЕМ OLD TERMINAL EFFECT
-        screen.blit(scanlines, (0, 0))
-
-        # NOISE EFFECT
-        if random() > 0.5:
-            for i in range(5):
-
-                y = randint(0, HEIGHT)
-
-                alpha = randint(5,20)
-
-                noise_surface.fill((120,255,120,alpha))
-
-                screen.blit(noise_surface,(0,y))
-
-        # СДВИГ ЭКРАНА
-        offset_x = 0
-        if random() < 0.02:
-            offset_x = randint(-2,2)
-            frame = screen.copy()
-            screen.blit(frame, (offset_x,0))
-
-        # ОВЕРЛЕЙ
-        brightness = 30 + sin(time*2)*5
-        overlay_surface.fill((20, 40, 20, brightness))
-        screen.blit(overlay_surface, (0,0))
-                                                    
 
     def draw(self, screen):
         pass
@@ -701,3 +663,15 @@ class PreviewScreen(Screen):
         buttons.append(Button("Назад", "назад", 50, 500 + len(buttons) * 40, hotkey=pygame.K_ESCAPE))
 
         return buttons
+    
+
+
+
+
+
+
+
+
+
+
+

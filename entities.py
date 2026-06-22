@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 #from UI import health_color, color_text
 from random import randint, choice
 from effects import EffectApply, PoisonEffect, CorrosionEffect, BleedEffect
-from actions import DustExplosion, InAction
+from actions import *
 from loot import Loot, LootTable, get_loot
 from enemy_AI import *
 
@@ -70,7 +70,7 @@ class Entity(ABC):
                f"\nБроня: {self.armor}"
                f"\nБазовый урон: {self.base_damage}")
     
-    
+
 
     def get_damage(self):
         return self.base_damage
@@ -280,7 +280,58 @@ class EnemyTemplate:
 
 
 ENEMIES = {
-    "dog": EnemyTemplate(name="Бродячий пес", type="animal", desk="Из полумрака на вас смотрит тощий, " \
+    "wolf": EnemyTemplate(
+        name="Волк",
+        type="animal",
+        desk="Из густых зарослей с низким рычанием выходит крупный серый волк. Его шерсть густая, " \
+             "но в некоторых местах свалявшаяся и покрытая грязью. "
+             "Жёлтые глаза внимательно следят за каждым вашим движением. ",
+        max_hp=(30, 40),
+        armor=5,
+        base_damage=6,
+        dodge_chance=15,
+        miss_chance=10,
+        loot_table=LootTable([
+            Loot("sharp_fang", min_quantity=2, quantity=4, weight=25),
+        ]),
+        behavior=AggressiveBehavior()
+    ),
+
+    "bear": EnemyTemplate(
+        name="Медведь",
+        type="animal",
+        desk="С громким треском веток из густых зарослей выходит крупный бурый медведь. " \
+            "Он выглядит сильным и тяжёлым. Его шкура в некоторых местах свалялась, а морда выглядела свирепо - " \
+            "он готов порвать любого на своем пути.",
+        max_hp=(80, 110),
+        armor=18,
+        base_damage=14,
+        dodge_chance=0,
+        miss_chance=15,
+        loot_table=LootTable([
+            Loot("sharp_fang", min_quantity=2, quantity=4, weight=25),
+        ]),
+        behavior=StageBehavior([Swing, HeavyAttack])
+    ), 
+
+    "dog": EnemyTemplate(
+        name="Бродячий пес", 
+        type="animal", 
+        desk="Из полумрака на вас смотрит тощий, " \
+            "облезлый бродячий пёс. Его шкура висит клочьями, обнажая воспалённую кожу и старые раны. " \
+            "Жёлтые, кривые зубы оскалены, а из пасти капает густая слюна. "
+            "В мутных глазах ясно читается отчаянный, безумный голод. Когда-то это был обычный " \
+            "дворовый пёс. Теперь же — озверевшее, голодное существо, готовое броситься на всё, " \
+            "что шевелится.", 
+        max_hp=(25, 40), 
+        armor=0, 
+        base_damage=5,
+        loot_table=LootTable([Loot("sharp_fang", quantity=4)]),
+        behavior=AggressiveBehavior()),
+
+    "dog": EnemyTemplate(name="Бродячий пес", 
+                         type="animal", 
+                         desk="Из полумрака на вас смотрит тощий, " \
         "облезлый бродячий пёс. Его шкура висит клочьями, обнажая воспалённую кожу и старые раны. " \
         "Жёлтые, кривые зубы оскалены, а из пасти капает густая слюна. "
         "В мутных глазах ясно читается отчаянный, безумный голод. Когда-то это был обычный " \

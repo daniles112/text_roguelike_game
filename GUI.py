@@ -4,7 +4,9 @@ from gamemessage import GameMessage, simple_wrap_in_gamemessage, TextPart, RichT
 import colors as COLORS_MODULE
 from settings import *
 from colors import *
-from enum import Enum
+from random import random, randint
+from math import sin
+
 
 
 
@@ -74,6 +76,20 @@ class TextCache:
 text_cache_small = TextCache(small_font)
 text_cache_main = TextCache(font)
 text_cache_big = TextCache(big_font)
+
+
+
+
+#_______________ГРАФИКА___________________
+
+# ВЕРТИКАЛЬНЫЕ ПОЛОСЫ (OLD TERMINAL EFFECT)
+scanlines = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+for y in range(0, HEIGHT, 4):
+    pygame.draw.line(scanlines, (0,0,0, 150), (0,y), (WIDTH,y))
+
+noise_surface = pygame.Surface((WIDTH, 4), pygame.SRCALPHA)
+overlay_surface = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+
 
 
 
@@ -151,7 +167,10 @@ class Button:
 
 
         hovered = self.rect.collidepoint(pygame.mouse.get_pos())
-        hotkey_pressed = self.hotkey is not None and pressed_keys[self.hotkey]
+        if pressed_keys:
+            hotkey_pressed = self.hotkey is not None and pressed_keys[self.hotkey]
+        else:
+            hotkey_pressed = False
 
         if hovered or hotkey_pressed:
             rendered = self._text_surface_hover
@@ -896,40 +915,37 @@ def draw_objects(screen):
 
 
 
-"""
-def draw_location_debug_info(screen, location, font, small_font, x, y, width=650):
 
-    if not location:
-        return
+def draw_screen_effects(screen):
+    time = pygame.time.get_ticks()/1000
 
-    panel = pygame.Rect(x, y, width, 130)
-    pygame.draw.rect(screen, PANEL, panel)
-    pygame.draw.rect(screen, BORDER, panel, width=2)
+    # РИСУЕМ OLD TERMINAL EFFECT
+    screen.blit(scanlines, (0, 0))
 
-    lines = []
-    lines.append("DEBUG: ЛОКАЦИЯ")
-    lines.append(f"key: {getattr(location, 'key', getattr(location, 'uid', 'unknown'))}")
-    if hasattr(location, 'tags'):
-        tags = location.tags if isinstance(location.tags, (list, set, tuple)) else [location.tags]
-        lines.append(f"tags: {', '.join(sorted(tags))}")
-    if hasattr(location, 'search_data'):
-        lines.append(f"searched: {location.search_data.get('searched')}")
-    if hasattr(location, 'actions'):
-        if isinstance(location.actions, dict):
-            lines.append(f"actions: {', '.join(location.actions.keys())}")
-        else:
-            lines.append(f"actions: {location.actions}")
+    # NOISE EFFECT
+    if random() > 0.5:
+        for i in range(5):
 
-    lines.append("переходы:")
-    for name, value in location.next_locations.items():
-        lines.append(f"  {name} -> {value}")
+            y = randint(0, HEIGHT)
 
-    draw_y = y + 10
-    for line in lines:
-        text_surface = small_font.render(line, False, TEXT)
-        screen.blit(text_surface, (x + 10, draw_y))
-        draw_y += 22
-"""
+            alpha = randint(5,20)
+
+            noise_surface.fill((120,255,120,alpha))
+
+            screen.blit(noise_surface,(0,y))
+
+    # СДВИГ ЭКРАНА
+    offset_x = 0
+    if random() < 0.02:
+        offset_x = randint(-2,2)
+        frame = screen.copy()
+        screen.blit(frame, (offset_x,0))
+
+    # ОВЕРЛЕЙ
+    brightness = 30 + sin(time*2)*5
+    overlay_surface.fill((20, 40, 20, brightness))
+    screen.blit(overlay_surface, (0,0))
+
 
     
 
@@ -942,7 +958,8 @@ def cross_text(text_rect, screen):
 
 
 
-def draw_buttons(buttons, screen, font, pressed_keys):
+
+def draw_buttons(buttons, screen, font, pressed_keys=False):
 
     for button in buttons:
 

@@ -273,3 +273,10 @@ class Equipment:
             
         print(f"СЛОТ НЕ НАЙДЕН. obj:{item}")
         return None
+
+
+
+
+
+def create_player(name, location):
+    return Player(name, location)
