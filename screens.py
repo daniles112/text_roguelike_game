@@ -76,8 +76,6 @@ class Screen(ABC):
 
         normalized_messages = normalize_messages(messages)
 
-        #append_messages_to_log(normalized_messages, self.game.log)
-
         for msg in normalized_messages:
             self.game.typewriter.add(msg)
 
@@ -101,7 +99,6 @@ class ExploreScreen(Screen):
         super().__init__(game)
         self.location_buttons = []
         self.object_buttons = []
-        self.player = game.player
 
         from GUI import LOCATIONS_RECT
         self.loc_x = LOCATIONS_RECT.x
@@ -141,7 +138,7 @@ class ExploreScreen(Screen):
         
         draw_window(screen)
 
-        draw_info_panel(screen, self.player, font, small_font, 725, 50)
+        draw_info_panel(screen, self.game.player, font, small_font, 725, 50)
 
         draw_buttons(self.buttons, screen, font, pressed_keys)
 
@@ -161,10 +158,10 @@ class ExploreScreen(Screen):
 
         buttons.append(Button("Осмотреться", "осмотреться", 50, 500, hotkey=pygame.K_SPACE))
 
-        if self.player.location.search_data["searchable"]:
+        if self.game.player.location.search_data["searchable"]:
 
             search_button = Button("Обыскать", "обыскать", 50, 540, hotkey=pygame.K_s)
-            search_button.turn_off = self.player.location.search_data["is_searched"]
+            search_button.turn_off = self.game.player.location.search_data["is_searched"]
 
             buttons.append(search_button),
     
@@ -181,7 +178,7 @@ class ExploreScreen(Screen):
         buttons = []
 
         add = 0
-        for i, name in enumerate(self.player.location.exits):
+        for i, name in enumerate(self.game.player.location.exits):
             buttons.append(Button(text=name, 
                                   command=name, 
                                   x=self.loc_x+155, 
@@ -197,7 +194,7 @@ class ExploreScreen(Screen):
 
 
     def get_object_buttons(self):
-        interactable_objects = [loc_obj for loc_obj in self.player.location.objects if loc_obj.isinteractable]
+        interactable_objects = [loc_obj for loc_obj in self.game.player.location.objects if loc_obj.isinteractable]
 
         if not interactable_objects:
             return []
@@ -227,7 +224,6 @@ class CombatScreen(Screen):
 
     def __init__(self, game):
         super().__init__(game)
-        self.player = game.player
 
 
     def handle_event(self, event):
@@ -252,7 +248,7 @@ class CombatScreen(Screen):
 
         draw_window(screen)
 
-        draw_info_panel(screen, self.player, font, small_font, 725, 50)
+        draw_info_panel(screen, self.game.player, font, small_font, 725, 50)
 
         draw_info_panel(screen, self.game.current_enemy, font, small_font, 725, 375, enemy=True)
 
@@ -278,7 +274,6 @@ class PreCombatScreen(Screen):
 
     def __init__(self, game):
         super().__init__(game)
-        self.player = game.player
 
 
     def handle_event(self, event):
@@ -303,7 +298,7 @@ class PreCombatScreen(Screen):
 
         draw_window(screen)
 
-        draw_info_panel(screen, self.player, font, small_font, 725, 50)
+        draw_info_panel(screen, self.game.player, font, small_font, 725, 50)
 
         draw_buttons(self.buttons, screen, font, pressed_keys)
 
@@ -326,7 +321,6 @@ class InventoryScreen(Screen):
     
     def __init__(self, game):
         super().__init__(game)
-        self.inventory = game.player.inventory
         self.selected_index = 0
         self.description_scroller = ScrollableArea(ITEM_DESCRIPTION_RECT)
 
@@ -369,14 +363,14 @@ class InventoryScreen(Screen):
             if event.key in [pygame.K_DOWN, pygame.K_s]:
                 self.selected_index += 1
 
-                if self.selected_index >= len(self.inventory.slots):
+                if self.selected_index >= len(self.game.player.inventory.slots):
                     self.selected_index = 0   # переход в начало
 
             elif event.key in [pygame.K_UP, pygame.K_w]:
                 self.selected_index -= 1
 
                 if self.selected_index < 0:
-                    self.selected_index = len(self.inventory.slots) - 1
+                    self.selected_index = len(self.game.player.inventory.slots) - 1
 
             elif event.key == pygame.K_RETURN:
                 self.use_current_item()
@@ -392,7 +386,12 @@ class InventoryScreen(Screen):
 
         pressed_keys = pygame.key.get_pressed()
 
-        draw_inventory(screen, self.inventory, font, small_font, self.selected_index, self.description_scroller)
+        draw_inventory(screen, 
+                       self.game.player.inventory, 
+                       font, 
+                       small_font, 
+                       self.selected_index, 
+                       self.description_scroller)
 
         draw_buttons(self.buttons, screen, font, pressed_keys)
 
@@ -427,12 +426,12 @@ class InventoryScreen(Screen):
 
 
     def sync_selected_item(self):
-        selected_slot = self.inventory.slots[self.selected_index]
+        selected_slot = self.game.player.inventory.slots[self.selected_index]
         self.game.selected_item = selected_slot.item
 
     
     def use_current_item(self):
-        current_item = self.inventory.slots[self.selected_index].item
+        current_item = self.game.player.inventory.slots[self.selected_index].item
         if not current_item:
             return ""
 
@@ -441,7 +440,7 @@ class InventoryScreen(Screen):
 
     
     def remove_current_item(self):
-        current_item = self.inventory.slots[self.selected_index].item
+        current_item = self.game.player.inventory.slots[self.selected_index].item
 
         if not current_item:
             return ""
@@ -468,7 +467,6 @@ class EquipmentScreen(Screen):
     
     def __init__(self, game):
         super().__init__(game)
-        self.player = game.player
         self.selected_index = 0
         self.description_scroller = ScrollableArea(ITEM_DESCRIPTION_RECT)
 
@@ -529,7 +527,7 @@ class EquipmentScreen(Screen):
 
         pressed_keys = pygame.key.get_pressed()
 
-        draw_equipment(screen, self.player, font, small_font, self.selected_index, self.description_scroller)
+        draw_equipment(screen, self.game.player, font, small_font, self.selected_index, self.description_scroller)
 
         draw_buttons(self.buttons, screen, font, pressed_keys)
 
@@ -570,7 +568,6 @@ class EventScreen(Screen):
 
     def __init__(self, game):
         super().__init__(game)
-        self.player = game.player
 
 
     def handle_event(self, event):
@@ -595,7 +592,7 @@ class EventScreen(Screen):
 
         draw_window(screen)
 
-        draw_info_panel(screen, self.player, font, small_font, 725, 50)
+        draw_info_panel(screen, self.game.player, font, small_font, 725, 50)
 
         draw_buttons(self.buttons, screen, font, pressed_keys)
 
@@ -618,7 +615,6 @@ class PreviewScreen(Screen):
 
     def __init__(self, game):
         super().__init__(game)
-        self.player = game.player
 
     
     def handle_event(self, event):
@@ -643,7 +639,7 @@ class PreviewScreen(Screen):
 
         draw_window(screen)
 
-        draw_info_panel(screen, self.player, font, small_font, 725, 50)
+        draw_info_panel(screen, self.game.player, font, small_font, 725, 50)
 
         draw_buttons(self.buttons, screen, font, pressed_keys)
 

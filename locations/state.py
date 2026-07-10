@@ -12,7 +12,6 @@ class WorldState:
 
         self.biome_steps_counter = 0
 
-        self.visited_locations = set()
 
 
     def try_change_district(self, location):

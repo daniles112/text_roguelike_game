@@ -300,6 +300,7 @@ def wrap_gamemessage(gamemessage, font, max_width):
                 return TEXT
         return TEXT
 
+
     def to_parts(obj):
         if isinstance(obj, GameMessage):
             return obj.parts.parts
@@ -351,7 +352,7 @@ def wrap_gamemessage(gamemessage, font, max_width):
             for wi, word in enumerate(words):
                 if not word:
                     continue
-                
+                # что будет, если создать слово, превышающее ширину терминала?
                 token = word + (" " if wi < len(words) - 1 else "")
                 test = current_text + token
                 width = font.size(test)[0]

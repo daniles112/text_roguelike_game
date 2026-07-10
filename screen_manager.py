@@ -48,11 +48,17 @@ class MainMenuScreen:
 
     def handle(self, command):    
 
-        if command == "начать":
+        if command == "новая игра":
             self.game.start_new_game()
             self.game.game_started = True
             self.game.screen_manager.set_screen("explore")
-            
+
+        elif command == "продолжить":
+            if self.game.load_game():
+                print("Игра загружена")
+            else:
+                print("Не удалось загрузить сохранение")
+
         elif command == "настройки":
             pass
 
@@ -97,9 +103,12 @@ class MainMenuScreen:
 
         buttons = []
 
-        buttons.append(Button("НАЧАТЬ", "начать", x, start_y, center=False))
+        if self.game.save_manager.has_save():
+            buttons.append(Button("ПРОДОЛЖИТЬ", "продолжить", x, start_y, center=False))
+            start_y = start_y + spacing
         
-        buttons.extend([Button("НАСТРОЙКИ", "настройки", x, start_y + spacing, center=False),
+        buttons.extend([Button("НОВАЯ ИГРА", "новая игра", x, start_y, center=False),
+                        Button("НАСТРОЙКИ", "настройки", x, start_y + spacing, center=False),
                         Button("ВЫЙТИ", "выйти", x, start_y + spacing*2, center=False)])
 
         return buttons

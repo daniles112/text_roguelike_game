@@ -3,7 +3,7 @@ from actions import Attack, Defend, Run, OpenInventory, CombatAction
 from gamemessage import *
 from colors import *
 from items.registry import ITEMS
-
+from effects import Effect, Modifier
 
 
 
@@ -77,6 +77,56 @@ class Player(Entity):
             return output, action.consumes_turn
 
         return [output], action.consumes_turn
+    
+
+
+    def to_dict(self):
+        """Превращает объект игрока в словарь для сохранения"""
+        return {
+            "name": self.name,
+            "hp": self.hp,
+            "max_hp": self.max_hp,
+            "base_damage": getattr(self, 'base_damage', 5),
+            "armor": getattr(self, 'armor', 2),
+            "inventory": self.inventory.to_dict(), 
+            "equipment": self.equipment.to_dict(), 
+            "effects": [effect.to_dict() for effect in self.effects],
+            "armor_modifiers": [mod.to_dict() for mod in self.armor_modifiers],
+            "dodge_chance": self.dodge_chance,
+            "miss_chance": self.dodge_chance,
+        }
+
+
+    @classmethod
+    def from_dict(cls, data, location):
+        """Создаёт объект игрока из словаря"""
+        player = cls(data["name"], location=location)
+        
+        player.hp = data.get("hp", player.max_hp)
+        player.max_hp = data.get("max_hp", 100)
+        player.base_damage = data.get("base_damage", 5)
+        player.armor = data.get("armor", 2)
+        player.dodge_chance = data.get("dodge_chance", 0)
+        player.miss_chance = data.get("miss_chance", 0)
+
+        player.inventory = Inventory.from_dict(data["inventory"])
+        
+        player.equipment = Equipment.from_dict(data["equipment"])
+
+        player.effects = []
+        if "effects" in data:
+            for effect_data in data["effects"]:
+                effect = Effect.from_dict(effect_data)
+                if effect:
+                    player.effects.append(effect)
+
+        if "armor_modifiers" in data:
+            for mod_data in data["armor_modifiers"]:
+                modifier = Modifier.from_dict(mod_data)
+                player.armor_modifiers.append(modifier)
+        
+        return player
+
 
 
 class InventorySlot:
@@ -184,6 +234,50 @@ class Inventory:
                 return slot.item
         
         return None
+    
+
+    def to_dict(self):
+        """Превращает инвентарь в словарь для сохранения"""
+        slots_data = []
+        
+        for slot in self.slots:
+            if slot.item:
+                slots_data.append({
+                    "item_key": slot.item.key,
+                    "quantity": slot.quantity
+                })
+            else:
+                slots_data.append(None)
+
+        return {
+            "slots": slots_data,
+            "size": self.size
+        }
+
+
+    @classmethod
+    def from_dict(cls, data):
+        """Создаёт инвентарь из словаря"""
+
+        inventory = cls(size=data.get("size", 10))
+        
+        for i, slot_data in enumerate(data.get("slots", [])):
+            if not slot_data or i >= len(inventory.slots):
+                continue
+
+            item_key = slot_data.get("item_key")
+            quantity = slot_data.get("quantity", 1)
+
+            if item_key:
+                item_template = ITEMS.get(item_key)
+                if item_template:
+                    item = item_template.create()       
+                    inventory.slots[i].item = item
+                    inventory.slots[i].quantity = quantity
+                else:
+                    print(f"ОШИБКА: предмет '{item_key}' не найден в ITEMS")
+
+        return inventory
 
 
 
@@ -251,6 +345,40 @@ class Equipment:
                 ))
 
         return result
+    
+
+    def to_dict(self):
+        """Превращает экипировку в словарь для сохранения"""
+        equipment_data = {}
+        
+        for slot_name, item in self.slots.items():
+            if item:
+                equipment_data[slot_name] = item.key
+            else:
+                equipment_data[slot_name] = None
+
+        return {
+            "equipment": equipment_data,
+        }
+
+
+    @classmethod
+    def from_dict(cls, data):
+        """Создаёт экипировку из словаря"""
+        equipment = cls()
+        
+        for slot, item_key in data.get("equipment", {}).items():
+
+            item_template = None
+
+            if item_key:
+                item_template = ITEMS.get(item_key)
+                
+            if item_template:
+                item = item_template.create()
+                equipment.slots[slot] = item
+
+        return equipment
     
 # ВАЖНОЕ ЗАМЕЧЕНИЕ. Если сравнивать для идентичных объекта, результатом сравнения не всегда будет
 # True из-за того, что мы сравниваем ссылки на эти объекты, а ССЫЛКИ уже могут быть разными.

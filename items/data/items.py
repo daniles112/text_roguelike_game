@@ -27,8 +27,7 @@ ITEMS.register("metal_wire")(
         description="Длинный моток металлической проволоки. Местами окислилась.",
         cost=1,
         rarity="garbage",
-        types="Хлам"
-                            
+        types="Хлам"      
     )
 )
 

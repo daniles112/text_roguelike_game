@@ -4,10 +4,37 @@ from random import randint
 from colors import *
 
 
+EFFECT_REGISTRY = {}
+
+def register_effect(cls):
+    EFFECT_REGISTRY[cls.__name__] = cls
+    return cls
+
+
+
 class Modifier:
     def __init__(self, value, source=None):
         self.value = value
         self.source = source
+
+
+    def to_dict(self):
+        """Сохраняем модификатор"""
+        return {
+            "value": getattr(self, 'value', 0),
+            "source": getattr(self, 'source', None),
+        }
+
+
+    @classmethod
+    def from_dict(cls, data):
+        """Восстанавливаем модификатор"""
+
+        modifier = cls(
+            value=data.get("value", 0),
+            source=data.get("source", None),
+        )
+        return modifier
 
 
 
@@ -51,6 +78,31 @@ class Effect(ABC):
     @property
     def expired(self):
         return self.duration <= 0
+
+
+    def to_dict(self):
+        """Сохраняем эффект"""
+        return {
+            "class_name": self.__class__.__name__,  
+            "duration": getattr(self, 'duration', 0),
+            "power": getattr(self, 'power', 0),
+        }
+
+
+    @classmethod
+    def from_dict(cls, data):
+        """Восстанавливаем эффект"""
+
+        class_name = data.get("class_name")
+        effect_cls = EFFECT_REGISTRY.get(class_name)
+
+        effect = effect_cls(
+            duration=data.get("duration", 0),
+            power=data.get("power", 0),
+        )
+        return effect
+    
+
     
 
 
@@ -62,7 +114,7 @@ class StatusEffect(Effect):
         self.power = power
 
 
-
+@register_effect
 class PoisonEffect(StatusEffect):
     def __init__(self, duration, name="Отравление"):
         super().__init__(name, duration)
@@ -101,7 +153,7 @@ class PoisonEffect(StatusEffect):
     
 
 
-
+@register_effect
 class BleedEffect(StatusEffect):
     def __init__(self, duration, name="Кровотечение"):
         super().__init__(name, duration, power=1)
@@ -145,7 +197,7 @@ class BleedEffect(StatusEffect):
 
     
 
-
+@register_effect
 class CorrosionEffect(StatusEffect):
     def __init__(self, duration, name="Коррозия", power=6):
         super().__init__(name, duration)
@@ -215,7 +267,7 @@ class CorrosionEffect(StatusEffect):
 
 
 
-
+@register_effect
 class BlindEffect(StatusEffect):
     def __init__(self, duration, name="Ослепление", power=30):
         super().__init__(name, duration)
@@ -258,7 +310,7 @@ class BlindEffect(StatusEffect):
 
 
 
-
+@register_effect
 class RegenEffect(StatusEffect):
     def __init__(self, duration, power, name="Регенерация", stackable=False):
         super().__init__(name, duration)
@@ -297,7 +349,7 @@ class RegenEffect(StatusEffect):
 
 
 
-
+@register_effect
 class DefendingEffect(Effect):
 
     def __init__(self, duration, power, name="Блок"):

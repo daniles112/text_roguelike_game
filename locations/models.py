@@ -64,6 +64,7 @@ class Location:
         if exit_obj.exit_type == "building_exit":
             if self.parent_location:
                 exit_obj.target = self.parent_location
+                exit_obj.target_uid = getattr(self.parent_location, "uid", None)
                 return self.parent_location
             else:
                 return self
@@ -83,12 +84,154 @@ class Location:
         )
 
         exit_obj.target = new_location
+        exit_obj.target_uid = getattr(new_location, "uid", None)
 
         back_key = "назад" if new_location.is_interior else "выйти"
         if back_key in new_location.exits:
             new_location.exits[back_key].target = self
+            new_location.exits[back_key].target_uid = getattr(self, "uid", None)
     
         return new_location
+    
+
+    
+    def to_dict(self):
+        """Преобразование локации в словарь для json"""
+
+        return {
+            "uid": self.uid,
+            "name": self.name,
+            "district": self.district,
+            "location_type": self.location_type.key,
+            "biome": self.biome.key,
+            "description": self.description,
+            "exits": {direction: {
+                "direction": exit_obj.direction,
+                "exit_type": exit_obj.exit_type,
+                "target_uid": getattr(exit_obj, "target_uid", None) or (exit_obj.target.uid if exit_obj.target else None),
+                "description": exit_obj.description,
+                "is_locked": exit_obj.is_locked,
+                "required_key": exit_obj.required_key,
+                "can_be_generated": exit_obj.can_be_generated
+            } for direction, exit_obj in self.exits.items()},
+            "objects": [obj.to_dict() for obj in (self.objects or [])],
+            "events": self.events.key if self.events else None, # пока что events - не список, а конкретный template
+            "enemy_pool": self.enemy_pool,
+            "loot_pool": self.loot_pool,
+            "search_data": self.search_data,
+            "is_interior": self.is_interior,
+            "building_id": self.building_id,
+            "is_building_entrance": self.is_building_entrance,
+            "parent_location_uid": self.parent_location.uid if self.parent_location else None
+        }
+
+    
+    @classmethod
+    def from_dict(cls, data, game):
+        """Восстановление локации из словаря"""
+
+        from .registry import LOCATION_TYPES, BIOMES
+        from .generators import generate_location
+
+        location = generate_location(
+            state=game.world,
+            parent=None,
+            forced_interior=data.get("is_interior", False)
+        )
+
+        location.uid = data["uid"]
+        location.name = data["name"]
+        location.district = data["district"]
+        location_type_key = data["location_type"]
+        location.location_type = LOCATION_TYPES.get(location_type_key)
+        biome_key = data["biome"]
+        location.biome = BIOMES.get(biome_key)
+        location.description = data["description"]
+
+        exits = {}
+        for direction, exit_data in data["exits"].items():
+                target_uid = exit_data.get("target_uid")
+                exits[direction] = Exit(
+                    direction=exit_data["direction"],
+                    exit_type=exit_data["exit_type"],
+                    target=None,
+                    description=exit_data["description"],
+                    is_locked=exit_data["is_locked"],
+                    required_key=exit_data["required_key"],
+                    can_be_generated=exit_data.get("can_be_generated", True),
+                    target_uid=target_uid
+                )
+
+        location.exits = exits
+
+        objects = []
+        for obj_data in data["objects"]:
+            obj = LocationObject.from_dict(obj_data)
+            objects.append(obj)
+
+        location.objects = objects
+
+        from .registry import EVENTS
+        events = (EVENTS.get(data["events"]))
+
+        location.events = events
+
+        location.enemy_pool = data["enemy_pool"]
+        location.loot_pool = data["loot_pool"]
+        location.search_data = data.get("search_data", {"searchable": False, "is_searched": False})
+        location.is_interior = data.get("is_interior", False)
+        location.building_id = data.get("building_id")
+        location.is_building_entrance = data.get("is_building_entrance", False)
+
+        location.parent_uid = data.get("parent_location_uid")
+        
+        return location
+
+
+    def restore_links(self, active_locations):
+        """Восстановление ссылок на родительские локации и цели выходов"""
+        parent_uid = getattr(self, "parent_uid", None) or getattr(self, "parent_location_uid", None)
+
+        if parent_uid:
+            self.parent_location = active_locations.get(parent_uid)
+        elif self.parent_location and isinstance(self.parent_location, str):
+            self.parent_location = active_locations.get(self.parent_location)
+
+        for exit_obj in self.exits.values():
+            target_uid = getattr(exit_obj, "target_uid", None)
+
+            if target_uid:
+                resolved_target = active_locations.get(target_uid)
+                if resolved_target is not None:
+                    exit_obj.target = resolved_target
+                    exit_obj.target_uid = target_uid
+                elif exit_obj.exit_type == "building_exit" and self.parent_location is not None:
+                    exit_obj.target = self.parent_location
+                    exit_obj.target_uid = getattr(self.parent_location, "uid", None)
+            elif isinstance(exit_obj.target, str):
+                resolved_target = active_locations.get(exit_obj.target)
+                if resolved_target is not None:
+                    exit_obj.target = resolved_target
+                    exit_obj.target_uid = getattr(resolved_target, "uid", None)
+                elif exit_obj.exit_type == "building_exit" and self.parent_location is not None:
+                    exit_obj.target = self.parent_location
+                    exit_obj.target_uid = getattr(self.parent_location, "uid", None)
+            elif exit_obj.target is None and exit_obj.exit_type == "building_exit" and self.parent_location is not None:
+                exit_obj.target = self.parent_location
+                exit_obj.target_uid = getattr(self.parent_location, "uid", None)
+
+        if self.parent_location is None:
+            back_exit = self.exits.get("назад") or self.exits.get("выйти")
+            if back_exit is not None:
+                if getattr(back_exit, "target_uid", None):
+                    self.parent_location = active_locations.get(back_exit.target_uid)
+                elif isinstance(back_exit.target, Location):
+                    self.parent_location = back_exit.target
+                if self.parent_location is not None:
+                    self.parent_uid = getattr(self.parent_location, "uid", None)
+
+        if self.parent_location is not None and not self.building_id:
+            self.building_id = getattr(self.parent_location, "building_id", None)
 
 
 
@@ -153,13 +296,14 @@ class Biome:
 
 @dataclass
 class Exit:
-    direction: str         
+    direction: str
     exit_type: str = "normal"
     target: Location = None
-    description: str = ""        
+    description: str = ""
     is_locked: bool = False
     required_key: Optional[str] = None
-    can_be_generated: bool = True  
+    can_be_generated: bool = True
+    target_uid: Optional[str] = None
 
 
 
@@ -245,6 +389,35 @@ class LocationObject:
             return handler(context)
         
         return {"type": "message", "text": handler or f"Вы выполнили действие: {action}"}
+    
+
+
+    def to_dict(self):
+        "Объект в словарь"
+        return {
+            "uid": self.uid,
+            "used_once": self.used_once
+        }
+
+
+    @classmethod
+    def from_dict(cls, data):
+        "Объект из словаря"
+
+        from .registry import OBJECTS
+
+        location_template = OBJECTS.get(data["uid"])
+
+        if not location_template:
+            raise ValueError(f"location_template with uid '{data['uid']}' not found")
+        
+        location_object = location_template.create()
+
+        location_object.used_once = data.get("used_once", False)
+
+        return location_object
+
+
 
 
 class LocationObjectTemplate:
@@ -282,3 +455,5 @@ class LocationObjectTemplate:
             action_requirements=self.action_requirements,
             loot_table=self.loot_table
         )
+
+

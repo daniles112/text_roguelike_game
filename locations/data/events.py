@@ -5,70 +5,83 @@ from ..registry import EVENTS
 
 
 
-EVENTS.register("default")(
-    NothingEventFactory("ОШИБКА: Событие отсутствует или неправильно введен ключ")
-)
-
-
-EVENTS.register("something_on_ground")(
-    LootEventFactory("Вы находите что-то интересное на земле.")
-)
-
-EVENTS.register("fight")(
-    FightEventFactory()
-)
-
-EVENTS.register("leaf_noise")(
+EVENTS.register()(
     NothingEventFactory(
-        "Ветер задувает с северной стороны. " 
+        key="default",
+        description="ОШИБКА: Событие отсутствует или неправильно введен ключ")
+)
+
+
+EVENTS.register()(
+    LootEventFactory(
+        key="something_on_ground",
+        description="Вы находите что-то интересное на земле.")
+)
+
+EVENTS.register()(
+    FightEventFactory(key="fight")
+)
+
+EVENTS.register()(
+    NothingEventFactory(
+        key="leaf_noise",
+        description="Ветер задувает с северной стороны. " 
         "Слышен беспокойный шелест листвы."),
 )
 
-EVENTS.register("rain_beginning")(
+EVENTS.register()(
     NothingEventFactory(
-        "Облака сверху начинают сгущаться " 
+        key="rain_beginning",
+        description="Облака сверху начинают сгущаться "
         "и приобретать темно-серый оттенок. " 
         "Скоро начнется дождь.")
 )
 
-EVENTS.register("crow_sound")(
+EVENTS.register()(
     NothingEventFactory(
-        "Внимание привлекает "
+        key="crow_sound",
+        description="Внимание привлекает "
         "гулкое карканье вороны где-то неподалеку."),
 )
 
-EVENTS.register("distant_howl")(
+EVENTS.register()(
     NothingEventFactory(
-        "Вдалеке раздаётся протяжный вой."
+        key="distant_howl",
+        description="Вдалеке раздаётся протяжный вой."
     ),
 )
 
-EVENTS.register("sun_piercing")(
+EVENTS.register()(
     NothingEventFactory(
-        "Сквозь густые кроны пробивается яркий луч солнца, освещая небольшой участок леса."
+        key="sun_piercing",
+        description="Сквозь густые кроны пробивается яркий луч солнца, освещая небольшой участок леса."
     ),
 )
 
-EVENTS.register("abandoned_backpack")(
+EVENTS.register()(
     LootEventFactory(
-        "Среди кустов лежит старый потрёпанный рюкзак. Похоже, его бросили в спешке."
+        key="abandoned_backpack",
+        description="Среди кустов лежит старый потрёпанный рюкзак. Похоже, его бросили в спешке."
     ),
 )
 
-EVENTS.register("hidden_cache")(
+EVENTS.register()(
     LootEventFactory(
-        "Вы замечаете подозрительно ровный холмик под листьями. Под ним — небольшой тайник."
+        key="hidden_cache",
+        description="Вы замечаете подозрительно ровный холмик под листьями. Под ним — небольшой тайник."
     ),
 )
 
-EVENTS.register("tree_fall")(
+EVENTS.register()(
     NothingEventFactory(
-        "С громким треском рядом с вами падает огромное дерево. Вы чудом успеваете отскочить."
+        key="tree_fall",
+        description="С громким треском рядом с вами падает огромное дерево. Вы чудом успеваете отскочить."
     ),
 )
 
-EVENTS.register("strange_symbol")(
+EVENTS.register()(
     NothingEventFactory(
-        "На коре большого дерева вырезан сложный символ. Он кажется свежим."
+        key="strange_symbol",
+        description="На коре большого дерева вырезан сложный символ. Он кажется свежим."
     ),
 )

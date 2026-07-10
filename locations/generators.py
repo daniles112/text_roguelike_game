@@ -48,11 +48,13 @@ def generate_location(state, parent=None, forced_interior=False, preferred_locat
     district = state.current_district
     biome = BIOMES.get(state.current_biome)
 
-    if forced_interior and parent and parent.building_id:
+    if parent and parent.building_id:
         # Если мы уже внутри здания — используем тот же building_id
         building_id = parent.building_id
-    else:
+    elif forced_interior:
         building_id = f"bld_{randint(10000,99999)}"
+    else:
+        building_id = None
 
     if preferred_location_key and preferred_location_key in LOCATION_TYPES.keys():
         location_type = LOCATION_TYPES.get(preferred_location_key)
@@ -115,6 +117,8 @@ def generate_location(state, parent=None, forced_interior=False, preferred_locat
     state.try_change_biome(location)
 
     return location
+
+
 
 
 

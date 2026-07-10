@@ -7,7 +7,7 @@ import pygame
 from screens import *
 from settings import *
 from typewriter import TypeWriter
-from screen_manager import ScreenManager, MainMenuScreen
+from screen_manager import MainMenuScreen
 
 
 # ________________________INIT____________________________
@@ -40,10 +40,7 @@ manager.set_screen("main_menu")
 #__________________INIT_END____________________    
 
 
-
-
-
-# ====================== MAIN MENU ======================
+# ___________________GAME_LOOP_____________________
 
 while game.running:
 

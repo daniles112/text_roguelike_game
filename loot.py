@@ -165,10 +165,10 @@ def get_random_loot(item_pool, context):
     items = []
     weights = []
 
-    if item_pool not in ITEMS_POOL:
-        return "Здесь нет ничего полезного..."
+    pool = ITEMS_POOL.get(item_pool)
 
-    pool = ITEMS_POOL[item_pool]
+    if pool is None:
+        return simple_wrap_in_gamemessage(f"ОШИБКА: пул {item_pool} не найден.")
 
     items = list(pool.keys())
     weights = list(pool.values())

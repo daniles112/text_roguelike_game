@@ -11,6 +11,7 @@ from colors import *
 class Item:
     def __init__(self, name, types, description, cost, rarity, use_effect=None, is_consumable=False, stackable=True):
         self.name = name
+        self.key = None
         self.types = types
         self.description = description
         self.cost = cost
@@ -186,6 +187,9 @@ class ItemTemplate:
     def __init__(self, cls, **kwargs):
         self.cls = cls
         self.kwargs = kwargs
+        self.key = None
 
     def create(self):
-        return self.cls(**self.kwargs)
+        obj = self.cls(**self.kwargs)
+        obj.key = self.key
+        return obj

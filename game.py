@@ -8,7 +8,7 @@ from enum import Enum
 from screen_manager import ScreenManager
 from gamemessage import *
 from colors import *
-
+from save_manager import SaveManager
 
 
 
@@ -287,8 +287,10 @@ class Game:
         self.current_enemy = None
         self.current_object = None
         self.combat = None
-        self.current_event = None 
-        self.visited_locations = set() 
+        self.current_event = None
+        self.active_locations = {} 
+        self.last_visited = []
+        self.save_manager = SaveManager(self)
         self.world = WorldState()
         self.log = []
         self._cached_log_lines = []
@@ -321,6 +323,13 @@ class Game:
             self.typewriter.add(msg)
     
 
+    def save_game(self, slot=1):
+        return self.save_manager.save_game(slot)
+
+
+    def load_game(self, slot=1):
+        return self.save_manager.load_game(slot)
+    
 
     def build_context(self):
         return {
@@ -360,24 +369,60 @@ class Game:
     
     def enter_location(self, location):
         result = []
+        if isinstance(location, str):
+            location = self.active_locations.get(location)
+
+        if location is None:
+            return [simple_wrap_in_gamemessage("Ошибка перехода: не удалось определить локацию.", color=WARNING)]
+        print(self.player.location.location_type.key)
+        print(self.player.location.location_type.exit_templates)
+        print(self.player.location.exits)
 
         self.current_event = None
         self.world.danger_level += 1
         self.world.depth += 1
 
-        if location not in self.visited_locations:
-            self.visited_locations.add(location)
+        # СОХРАНЯЕМ ID ТЕКУЩЕЙ ПОСТРОЙКИ И ВСЕХ ЕЕ ВНУТРЕННИХ ЧАСТЕЙ (СГЕНЕРИРОВАННЫХ)
+        if location.building_id:
+            if location.building_id not in self.active_locations:
+                self.active_locations[location.building_id] = []
+            if location not in self.active_locations[location.building_id]:
+                self.active_locations[location.building_id].append(location)
+        else:
+            preserved_buildings = {
+                key: value
+                for key, value in self.active_locations.items()
+                if isinstance(value, list)
+            }
+            self.active_locations = preserved_buildings
+            self.active_locations[location.uid] = location
+        print("ACTIVE_LOC:", self.active_locations)
+
+        # СОХРАНЯЕМ ID ПОСЛЕДНИХ 8 ВНЕШНИХ ЛОКАЦИЙ (ЗАЧЕМ?)
+        if not location.is_interior:
+            if location.uid not in self.last_visited:
+                self.last_visited.append(location.uid)
+                if len(self.last_visited) > 8:        
+                    self.last_visited.pop(0)
+
+        # АВТОСОХРАНЕНИЕ
+        if self.world.depth % 5 == 0:
+            self.save_game()
        
+        # ВЫБОР СОБЫТИЯ
         if location.events:
             event = self.pick_event(location.events)
             self.current_event = event
             location.events = None
             self.change_state("explore")
 
+        # ОПИСАНИЕ ПРИ ВХОДЕ В ЛОКАЦИЮ
         result.extend(describe_location(location))
 
+        # ОБРАБАТЫВАЕМ ЕСЛИ ЕСТЬ ИВЕНТ
         if self.current_event:
             result.extend(self.states_handler["event"].handle(None))
+            
 
         return result
 

@@ -17,6 +17,8 @@ class ItemRegistry:
             self._items[key] = template
             self._item_by_id[self.next_id] = template
 
+            template.key = key
+
             print(f"Предмет зарегистрирован: {key}, ID: {self.next_id}")
 
             self.next_id += 1
@@ -30,7 +32,7 @@ class ItemRegistry:
         item = self._items.get(key) 
 
         if item is None:
-            return "ОШИБКА: предмет не найден"
+            return f"ОШИБКА: предмет {key} не найден"
 
         return item
     
@@ -39,7 +41,7 @@ class ItemRegistry:
         item = self._items.get(id)
 
         if item is None:
-            return "ОШИБКА: предмет не найден"
+            return f"ОШИБКА: предмет id-{id} не найден"
 
         return item
         

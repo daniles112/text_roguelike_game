@@ -73,8 +73,8 @@ LOCATION_TYPES.register()(
             {"dir": "свернуть направо",  "weight": 60,  "target_type": "forest_road", "desc": "Пойти направо"},
             ]
         },
-        loot_pool="forest_hidden"
-        
+        loot_pool="forest_hidden",
+        enemy_pool={"wolf": 1}
     )
 )
 
@@ -138,7 +138,8 @@ LOCATION_TYPES.register()(
                 {"dir": "поискать выход", "weight": 20, "target_type": "normal", "desc": "Выйти из леса"},
             ]
         },
-        loot_pool="forest_hidden"
+        loot_pool="forest_hidden",
+        enemy_pool={"wolf": 10, "bear": 1}
     )
 )
 
@@ -188,7 +189,8 @@ LOCATION_TYPES.register()(
             "fight": 1,
             "leaf_noise": 7,
             "crow_sound": 7,
-        }
+        },
+        enemy_pool={"wolf": 10, "dog": 7, "bear": 1}
     )
 )
 

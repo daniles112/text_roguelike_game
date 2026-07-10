@@ -14,9 +14,9 @@ from colors import *
 
 class Event(ABC):
 
-    def __init__(self, name, desk, choices=None):
+    def __init__(self, name, description, choices=None):
         self.name = name
-        self.desk = desk
+        self.description = description
         self._choices = choices
 
     @property
@@ -25,7 +25,7 @@ class Event(ABC):
 
     @abstractmethod
     def start(self, target):
-        return (self.desk + "\n" + 
+        return (self.description + "\n" + 
                 "Как вы поступите?" + "\n".join(self.choices.keys()))
     
 
@@ -47,6 +47,9 @@ class Event(ABC):
 
 
 class EventFactory(ABC):
+    def __init__(self, key):
+        self.key = key
+
     @abstractmethod
     def create(self, context):
         pass
@@ -54,25 +57,30 @@ class EventFactory(ABC):
 
 
 class NothingEventFactory(EventFactory):
-    def __init__(self, desk):
-        self.desk = desk
+    def __init__(self, key, description):
+        super().__init__(key)
+        self.description = description
         
     def create(self, context):
-        return NothingEvent(self.desk)
+        return NothingEvent(self.description)
 
 
 
 class LootEventFactory(EventFactory):
-    def __init__(self, desk):
-        self.desk = desk
+    def __init__(self, key, description):
+        super().__init__(key)
+        self.description = description
 
     def create(self, context):
         location = context["location"]
-        return LootEvent(location.loot_pool, self.desk)
+        return LootEvent(location.loot_pool, self.description)
 
 
 
 class FightEventFactory(EventFactory):
+
+    def __init__(self, key):
+        super().__init__(key)
 
     def create(self, context):
         weights = []
@@ -96,7 +104,7 @@ class FightEvent(Event):
 
         super().__init__(
             name="fight",
-            desk="Похоже, что боя не избежать...",
+            description="Похоже, что боя не избежать...",
             choices=None) 
 
     def start(self, context):
@@ -117,7 +125,7 @@ class FightEvent(Event):
             text = text.strip().lower()
 
         if text == "ждать":
-            result.append(simple_wrap_in_gamemessage(self.desk, color=SYSTEM))
+            result.append(simple_wrap_in_gamemessage(self.description, color=SYSTEM))
             result.extend(game.enter_combat(self.enemy))
             return result
         
@@ -127,7 +135,7 @@ class FightEvent(Event):
             return run_result if isinstance(run_result, list) else [run_result]
         
         elif text == None:
-            result.append(simple_wrap_in_gamemessage(self.desk, color=SYSTEM))
+            result.append(simple_wrap_in_gamemessage(self.description, color=SYSTEM))
             result.extend(game.enter_combat(self.enemy))
             return result
         
@@ -137,11 +145,11 @@ class FightEvent(Event):
 
 
 class LootEvent(Event):
-    def __init__(self, item_pool, desk):
+    def __init__(self, item_pool, description):
         self.item_pool = item_pool
-        self.desk = "\n" + desk
+        self.description = description
         super().__init__(name="loot",
-                         desk=self.desk,
+                         description=self.description,
                          choices=None)
         
     def start(self, context):
@@ -150,7 +158,7 @@ class LootEvent(Event):
     def handle(self, text, context):
         result = []
         
-        result.append(simple_wrap_in_gamemessage(self.desk, color=YELLOW))
+        result.append(simple_wrap_in_gamemessage(self.description, color=YELLOW))
         result.append(get_random_loot(self.item_pool, context))
 
         return result
@@ -158,14 +166,14 @@ class LootEvent(Event):
 
 
 class NothingEvent(Event):
-    def __init__(self, desk):
-        self.desk = desk
+    def __init__(self, description):
+        self.description = description
 
     def start(self, context):
        return {"text": "", "next_state": None}
     
     def handle(self, text, context):
-        return simple_wrap_in_gamemessage(self.desk, color=SOUND, char_delay=SLOW_TEXT)
+        return simple_wrap_in_gamemessage(self.description, color=SOUND, char_delay=SLOW_TEXT)
     
 
 
@@ -274,9 +282,10 @@ class RiskyEvent(Event):
 
 
 
-class RiskyEventFactory:
+class RiskyEventFactory(EventFactory):
 
     def __init__(self, event_key: str):
+        super().__init__(event_key)
         self.event_key = event_key
 
     def create(self, context):
