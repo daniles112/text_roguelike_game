@@ -2,9 +2,9 @@
   "meta": {
     "slot": 1,
     "name": "save_1",
-    "date": "10.07.2026 18:06",
+    "date": "01.09.2026 21:07",
     "player_name": "Кейл",
-    "world_depth": 145
+    "world_depth": 5
   },
   "player": {
     "name": "Кейл",
@@ -18,14 +18,8 @@
           "item_key": "small_medkit",
           "quantity": 3
         },
-        {
-          "item_key": "rusty_plate",
-          "quantity": 1
-        },
-        {
-          "item_key": "ragged_cloth",
-          "quantity": 1
-        },
+        null,
+        null,
         null,
         null,
         null,
@@ -49,176 +43,58 @@
     "miss_chance": 0
   },
   "world": {
-    "depth": 145,
-    "danger_level": 86,
+    "depth": 5,
+    "danger_level": 3,
     "biome": "normal",
-    "district": "suburb"
+    "district": "forest"
   },
   "state": "explore",
-  "current_location_uid": "loc_615503",
+  "current_location_uid": "loc_845981",
   "locations_state": {
-    "loc_368102": {
-      "uid": "loc_368102",
-      "name": "Заброшенный дом",
-      "district": "suburb",
-      "location_type": "house_interior",
+    "loc_845981": {
+      "uid": "loc_845981",
+      "name": "Лесная трасса",
+      "district": "forest",
+      "location_type": "forest_road",
       "biome": "normal",
-      "description": "Вы заходите внутрь заброшенного дома. В воздухе стоит тяжёлый запах пыли и плесени.",
+      "description": "Вы вышли на обочину. Трасса, ведущая вдаль, скрывается под туманом. Вокруг - лишь тихий лес.",
       "exits": {
-        "выйти": {
-          "direction": "выйти",
-          "exit_type": "building_exit",
-          "target_uid": "loc_881968",
-          "description": "Выйти из дома",
-          "is_locked": false,
-          "required_key": null,
-          "can_be_generated": true
-        }
-      },
-      "objects": [
-        {
-          "uid": "default",
-          "used_once": false
-        },
-        {
-          "uid": "default",
-          "used_once": false
-        }
-      ],
-      "events": "default",
-      "enemy_pool": [
-        [
-          "dog",
-          6
-        ],
-        [
-          "big_rat",
-          4
-        ]
-      ],
-      "loot_pool": "room",
-      "search_data": {
-        "searchable": true,
-        "is_searched": true
-      },
-      "is_interior": true,
-      "building_id": "bld_54574",
-      "is_building_entrance": true,
-      "parent_location_uid": null
-    },
-    "loc_959161": {
-      "uid": "loc_959161",
-      "name": "Заброшенный дом",
-      "district": "suburb",
-      "location_type": "house_interior",
-      "biome": "normal",
-      "description": "Типичная обстановка заброшенного жилья: перевернутая мебель, разбитое стекло и следы мародеров.",
-      "exits": {
-        "выйти": {
-          "direction": "выйти",
-          "exit_type": "building_exit",
-          "target_uid": "loc_615503",
-          "description": "Выйти из дома",
-          "is_locked": false,
-          "required_key": null,
-          "can_be_generated": true
-        },
-        "кухня": {
-          "direction": "кухня",
-          "exit_type": "house_kitchen",
-          "target_uid": null,
-          "description": "Зайти на кухню",
-          "is_locked": false,
-          "required_key": null,
-          "can_be_generated": true
-        },
-        "гостиная": {
-          "direction": "гостиная",
-          "exit_type": "house_room",
-          "target_uid": null,
-          "description": "Зайти в гостиную",
-          "is_locked": false,
-          "required_key": null,
-          "can_be_generated": true
-        }
-      },
-      "objects": [
-        {
-          "uid": "default",
-          "used_once": false
-        },
-        {
-          "uid": "old_wardrobe",
-          "used_once": false
-        }
-      ],
-      "events": null,
-      "enemy_pool": [
-        [
-          "dog",
-          6
-        ],
-        [
-          "big_rat",
-          4
-        ]
-      ],
-      "loot_pool": "room",
-      "search_data": {
-        "searchable": true,
-        "is_searched": true
-      },
-      "is_interior": true,
-      "building_id": "bld_13022",
-      "is_building_entrance": true,
-      "parent_location_uid": "loc_615503"
-    },
-    "loc_615503": {
-      "uid": "loc_615503",
-      "name": "Заброшенный дом",
-      "district": "suburb",
-      "location_type": "abandoned_house",
-      "biome": "normal",
-      "description": "Перед вами заброшенный двухэтажный коттедж с обвалившимся крыльцом. На стене всё ещё висит покосившаяся табличка с номером дома. Вокруг разбросаны детские игрушки, потемневшие от времени.",
-      "exits": {
-        "пройти мимо": {
-          "direction": "пройти мимо",
+        "вперед": {
+          "direction": "вперед",
           "exit_type": "normal",
           "target_uid": null,
           "description": "Продолжить путь дальше",
           "is_locked": false,
           "required_key": null,
           "can_be_generated": true
-        },
-        "войти": {
-          "direction": "войти",
-          "exit_type": "house_interior",
-          "target_uid": "loc_959161",
-          "description": "Войти в дом",
-          "is_locked": false,
-          "required_key": null,
-          "can_be_generated": true
         }
       },
-      "objects": [],
-      "events": "default",
+      "objects": [
+        {
+          "uid": "faded_sign",
+          "used_once": false
+        },
+        {
+          "uid": "rusted_car",
+          "used_once": false
+        }
+      ],
+      "events": null,
       "enemy_pool": [
         [
-          "dog",
-          6
+          "wolf",
+          10
         ],
         [
-          "big_rat",
-          4
+          "dog",
+          7
+        ],
+        [
+          "bear",
+          1
         ]
       ],
-      "loot_pool": {
-        "old_can": 3,
-        "rusty_plate": 3,
-        "metal_wire": 2,
-        "broken_alarm_clock": 2,
-        "ragged_cloth": 2
-      },
+      "loot_pool": "garbage",
       "search_data": {
         "searchable": false,
         "is_searched": false
@@ -226,7 +102,7 @@
       "is_interior": false,
       "building_id": null,
       "is_building_entrance": false,
-      "parent_location_uid": null
+      "parent_location_uid": "loc_964010"
     }
   }
 }

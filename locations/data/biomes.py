@@ -12,7 +12,7 @@ BIOMES.register()(
             "dog": 6,
             "big_rat": 4
         },
-        loot_pool=ITEMS_POOL["garbage"],
+        loot_pool="garbage",
         object_pool=None,
         event_pool=None
     )
@@ -30,7 +30,7 @@ BIOMES.register()(
             "leaf_gnawer": 3,
             "dog": 1
         },
-        loot_pool=ITEMS_POOL["overgrown"],
+        loot_pool="overgrown",
         object_pool=None,
         event_pool=None
     )

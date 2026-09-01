@@ -55,7 +55,7 @@ LOCATION_TYPES.register()(
             "hidden_cache": 2,
         },
         event_pool={
-            "fight": 4,
+            "fight": 100,
             "crow_sound": 10,
             "leaf_noise": 10,
             "distant_howl": 10,
@@ -65,7 +65,7 @@ LOCATION_TYPES.register()(
             "tree_fall": 1,
             "strange_symbol": 2
         },
-        event_chance=50,
+        event_chance=100,
         exit_templates={
         "outdoor": [                    
             {"dir": "вперед", "weight": 100, "target_type": "normal", "desc": "Продолжить путь"},
@@ -186,7 +186,7 @@ LOCATION_TYPES.register()(
         object_pool={"rusted_car": 1,
                      "faded_sign": 25},
         event_pool={
-            "fight": 1,
+            "fight": 100,
             "leaf_noise": 7,
             "crow_sound": 7,
         },

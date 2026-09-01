@@ -105,7 +105,10 @@ class FightEvent(Event):
         super().__init__(
             name="fight",
             description="Похоже, что боя не избежать...",
-            choices=None) 
+            choices={
+                "Ждать": None,
+                "Бежать": None
+            }) 
 
     def start(self, context):
         result = []
